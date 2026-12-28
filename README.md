@@ -13,7 +13,7 @@ Get the latest version from the [releases page](../../releases/latest).
 | System | File |
 | --- | --- |
 | Windows | `Rustube-windows.exe`: one file, nothing to install, no admin rights |
-| macOS (Intel and Apple Silicon) | the macOS file of the release |
+| macOS (Intel and Apple Silicon) | `Rustube-macos.zip` |
 | Linux (x86_64) | `Rustube-linux-x86_64.tar.gz` |
 
 The app is not signed. On first launch, Windows asks you to click "More info", then "Run anyway"; macOS asks you to allow it in Settings, Privacy & Security.
