@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -169,11 +170,26 @@ fun TrackRow(env: Env, item: Item, lit: Boolean, playing: Boolean, onOpen: () ->
             Cover(env, item, Modifier.size(52.dp))
         }
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(item.title.ifEmpty { "Sans titre" }, color = if (playing) Flame else Bone, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val under = listOf(item.artist, item.duration).filter { it.isNotEmpty() }.joinToString("  ·  ")
-            if (under.isNotEmpty()) Text(under, color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Wave(outline(env, item), if (playing) 1f else 0f, Modifier.fillMaxWidth().height(26.dp).clickable(role = Role.Button, onClick = onPlay).padding(vertical = 2.dp).semantics { contentDescription = "Écouter ${item.title}" }, small = true)
+        val words: @Composable (Modifier) -> Unit = { m ->
+            Column(m) {
+                Text(item.title.ifEmpty { "Sans titre" }, color = if (playing) Flame else Bone, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val under = listOf(item.artist, item.duration).filter { it.isNotEmpty() }.joinToString("  ·  ")
+                if (under.isNotEmpty()) Text(under, color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        val wave: @Composable (Modifier) -> Unit = { m ->
+            Wave(outline(env, item), m.clickable(role = Role.Button, onClick = onPlay).padding(vertical = 2.dp).semantics { contentDescription = "Écouter ${item.title}" }, small = true) { if (playing) 1f else 0f }
+        }
+        // la place se partage : l'onde à côté du titre quand la ligne est longue, dessous sinon
+        BoxWithConstraints(Modifier.weight(1f)) {
+            if (maxWidth > 420.dp) Row(verticalAlignment = Alignment.CenterVertically) {
+                words(Modifier.weight(0.42f))
+                Spacer(Modifier.width(14.dp))
+                wave(Modifier.weight(0.58f).height(44.dp))
+            } else Column {
+                words(Modifier)
+                wave(Modifier.fillMaxWidth().height(28.dp))
+            }
         }
         if (extra != null) extra()
         FlameTap(lit, onClick = onFlame)

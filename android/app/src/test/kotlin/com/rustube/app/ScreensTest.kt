@@ -86,6 +86,51 @@ class ScreensTest {
     }
 
     @Test
+    @Config(qualifiers = "w852dp-h393dp-land-xhdpi")
+    fun `every page lying down`() {
+        val context = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val lib = library()
+        val g = context.graph
+        val env = Env(g, PlayerLink(context, g.locator), mutableStateListOf(Screen.Shelf), MainScope(), ShelfMemory(), {}, {}, {})
+        val play = PlayState(lib.all, 0, playing = false)
+        drawings(g, lib)
+        rule.mainClock.autoAdvance = false
+        var shown by mutableStateOf<@Composable () -> Unit>({})
+        rule.setContent { RustubeTheme { Box(Modifier.fillMaxSize().background(Crypt)) { shown() } } }
+        val out = File("build/ecrans").apply { mkdirs() }
+        val all = mutableListOf<Bitmap>()
+        fun shot(whole: Boolean = false, what: @Composable () -> Unit) {
+            shown = {
+                androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
+                    if (!whole) Rail(env)
+                    Column(Modifier.weight(1f)) {
+                        Box(Modifier.weight(1f)) { what() }
+                        if (!whole) MiniPlayer(env, lib, play)
+                    }
+                }
+            }
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+            repeat(4) { rule.mainClock.advanceTimeBy(500); Thread.sleep(250) }
+            all += rule.onRoot().captureToImage().asAndroidBitmap()
+        }
+        shot { HomeScreen(env, lib, play) }
+        shot { ShelfScreen(env, lib, play) }
+        shot { env.shelf.view = 1; ShelfScreen(env, lib, play) }
+        shot { PlaylistsScreen(env, lib) }
+        env.stack.add(Screen.Player)
+        shot { CardScreen(env, lib, play, lib.wishes[0]) }
+        shot { ArtistScreen(env, lib, play, "Vinka") }
+        shot { PlaylistScreen(env, lib, play, "dub") }
+        shot(whole = true) { PlayerScreen(env, lib, play) }
+        val (w, h) = all[0].width / 2 to all[0].height / 2
+        val sheet = Bitmap.createBitmap(w * 2 + 10, h * 4 + 30, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(sheet)
+        c.drawColor(android.graphics.Color.WHITE)
+        all.forEachIndexed { i, b -> c.drawBitmap(Bitmap.createScaledBitmap(b, w, h, true), (i % 2 * (w + 10)).toFloat(), (i / 2 * (h + 10)).toFloat(), null) }
+        sheet.compress(Bitmap.CompressFormat.PNG, 90, File(out, "couche.png").outputStream())
+    }
+
+    @Test
     fun screens() {
         val context = ApplicationProvider.getApplicationContext<android.app.Application>()
         val lib = library()
@@ -111,6 +156,8 @@ class ScreensTest {
         rule.mainClock.autoAdvance = false
         shot("accueil") { HomeScreen(env, lib, play) }
         shot("biblio") { ShelfScreen(env, lib, play) }
+        shot("recherche") { env.shelf.filter = "pathetik"; ShelfScreen(env, lib, play) }
+        env.shelf.filter = ""
         shot("artistes") { env.shelf.view = 1; ShelfScreen(env, lib, play) }
         shot("playlists") { PlaylistsScreen(env, lib) }
         env.stack.add(Screen.Player)

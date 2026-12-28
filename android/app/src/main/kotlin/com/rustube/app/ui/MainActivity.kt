@@ -14,7 +14,9 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -213,27 +215,32 @@ private fun Root(g: Graph, link: PlayerLink) {
     // ces pages commencent par une image qui monte jusqu'en haut de l'écran
     val tall = screen is Screen.Card || screen is Screen.Artist || screen is Screen.PlaylistPage || screen == Screen.Player && play.current != null
     val around = if (tall) WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom) else WindowInsets.safeDrawing
-    Column(Modifier.fillMaxSize().background(Crypt).windowInsetsPadding(around)) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            when (screen) {
-                Screen.Home -> HomeScreen(env, lib, play)
-                Screen.Bangerz -> BangerzScreen(env, lib, play)
-                Screen.Shelf -> ShelfScreen(env, lib, play)
-                Screen.Selecta -> SelectaScreen(env, lib, play)
-                Screen.Playlists -> PlaylistsScreen(env, lib)
-                is Screen.PlaylistPage -> PlaylistScreen(env, lib, play, screen.id)
-                is Screen.Card -> CardScreen(env, lib, play, screen.item)
-                is Screen.Artist -> ArtistScreen(env, lib, play, screen.name)
-                Screen.Player -> PlayerScreen(env, lib, play)
-                Screen.Account -> AccountScreen(env)
-                Screen.Waiting -> WaitingScreen(env, lib, play)
+    val whole = screen == Screen.Player || screen == Screen.Selecta
+    val side = lying()
+    Row(Modifier.fillMaxSize().background(Crypt).windowInsetsPadding(around)) {
+        // couché, les onglets passent à gauche : la hauteur est rare
+        if (side && !whole) Rail(env)
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when (screen) {
+                    Screen.Home -> HomeScreen(env, lib, play)
+                    Screen.Bangerz -> BangerzScreen(env, lib, play)
+                    Screen.Shelf -> ShelfScreen(env, lib, play)
+                    Screen.Selecta -> SelectaScreen(env, lib, play)
+                    Screen.Playlists -> PlaylistsScreen(env, lib)
+                    is Screen.PlaylistPage -> PlaylistScreen(env, lib, play, screen.id)
+                    is Screen.Card -> CardScreen(env, lib, play, screen.item)
+                    is Screen.Artist -> ArtistScreen(env, lib, play, screen.name)
+                    Screen.Player -> PlayerScreen(env, lib, play)
+                    Screen.Account -> AccountScreen(env)
+                    Screen.Waiting -> WaitingScreen(env, lib, play)
+                }
             }
+            if (error.isNotEmpty()) Banner(error, strong = true) { PlayNotes.error.value = "" }
+            if (note.isNotEmpty()) Banner(note, strong = false) { note = "" }
+            if (!whole && play.current != null) MiniPlayer(env, lib, play)
+            if (!whole && !side) Tabs(env)
         }
-        if (error.isNotEmpty()) Banner(error, strong = true) { PlayNotes.error.value = "" }
-        if (note.isNotEmpty()) Banner(note, strong = false) { note = "" }
-        val whole = screen == Screen.Player || screen == Screen.Selecta
-        if (!whole && play.current != null) MiniPlayer(env, lib, play)
-        if (!whole) Tabs(env)
     }
 }
 
@@ -270,21 +277,33 @@ fun MiniPlayer(env: Env, lib: Library, play: PlayState) {
     }
 }
 
+private val TABS = listOf(
+    Triple(Screen.Home, Glyph.HOME, "Accueil"),
+    Triple(Screen.Shelf, Glyph.SHELF, "Biblio"),
+    Triple(Screen.Playlists, Glyph.LIST, "Playlists"),
+)
+
+@Composable
+private fun Tab(env: Env, tab: Screen, glyph: Glyph, name: String, modifier: Modifier) {
+    val on = (env.stack.firstOrNull() ?: Screen.Home) == tab
+    Column(modifier.clickable { env.tab(tab) }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(glyph, if (on) Bone else Muted, 22.dp)
+        Text(name, color = if (on) Bone else Muted, fontSize = 11.sp)
+    }
+}
+
 @Composable
 fun Tabs(env: Env) {
     Row(Modifier.fillMaxWidth().background(Field).height(58.dp), verticalAlignment = Alignment.CenterVertically) {
-        val root = env.stack.firstOrNull() ?: Screen.Home
-        for ((tab, glyph, name) in listOf(
-            Triple(Screen.Home, Glyph.HOME, "Accueil"),
-            Triple(Screen.Shelf, Glyph.SHELF, "Biblio"),
-            Triple(Screen.Playlists, Glyph.LIST, "Playlists"),
-        )) {
-            val on = root == tab
-            Column(Modifier.weight(1f).clickable { env.tab(tab) }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(glyph, if (on) Bone else Muted, 22.dp)
-                Text(name, color = if (on) Bone else Muted, fontSize = 11.sp)
-            }
-        }
+        for ((tab, glyph, name) in TABS) Tab(env, tab, glyph, name, Modifier.weight(1f))
+    }
+}
+
+/** Les mêmes onglets, à la verticale, quand le téléphone est couché. */
+@Composable
+fun Rail(env: Env) {
+    Column(Modifier.width(72.dp).fillMaxHeight().background(Field), verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)) {
+        for ((tab, glyph, name) in TABS) Tab(env, tab, glyph, name, Modifier.fillMaxWidth())
     }
 }
 

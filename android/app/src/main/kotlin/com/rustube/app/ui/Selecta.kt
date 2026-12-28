@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -104,13 +105,13 @@ fun SelectaScreen(env: Env, lib: Library, play: PlayState) {
         Text(item.title.ifEmpty { "Sans titre" }, Modifier.fillMaxWidth().clickable { env.open(Screen.Card(item)) }, color = Bone, fontFamily = Sora, fontSize = 21.sp, lineHeight = 27.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(if (play.loading) "Chargement…" else item.artist, Modifier.fillMaxWidth(), color = Muted, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(if (low) 4.dp else 10.dp))
-        WaveBar(env, play, item, if (low) 40.dp else 64.dp)
+        WaveBar(env, play, item, if (low) 56.dp else 64.dp)
         Spacer(Modifier.height(if (low) 6.dp else 12.dp))
     }
     // celles de son genre d'abord, puis les playlists qui servent en ce moment d'abord ; l'ordre ne bouge pas sous le doigt
     val order = remember { lib.playlists.sortedByDescending { it.at }.map { it.id } }
-    val chips: @Composable (Modifier) -> Unit = { m ->
-        FlowRow(m.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val chips: @Composable (Modifier, Boolean) -> Unit = { m, low ->
+        val list: @Composable () -> Unit = {
             for (p in lib.playlists.sortedWith(compareBy({ genre.isEmpty() || it.dir.substringBefore('/') != genre }, { order.indexOf(it.id) }))) {
                 val inside = p.tracks.any { it.key == item.key }
                 Chip(p.name, inside) {
@@ -120,6 +121,9 @@ fun SelectaScreen(env: Env, lib: Library, play: PlayState) {
             }
             Chip("+ Playlist", false) { creating = true }
         }
+        // couché, une seule ligne qui défile : la hauteur va à l'onde et aux boutons
+        if (low) Row(m.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { list() }
+        else FlowRow(m.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { list() }
     }
     val buttons: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -142,8 +146,10 @@ fun SelectaScreen(env: Env, lib: Library, play: PlayState) {
                 cover(Modifier.fillMaxHeight().weight(0.8f).padding(16.dp))
                 Column(Modifier.weight(1f).fillMaxHeight().padding(end = 16.dp)) {
                     head()
+                    Spacer(Modifier.weight(1f))
                     words(true)
-                    chips(Modifier.weight(1f))
+                    chips(Modifier, true)
+                    Spacer(Modifier.weight(1f))
                     buttons()
                 }
             }
@@ -154,7 +160,7 @@ fun SelectaScreen(env: Env, lib: Library, play: PlayState) {
                 cover(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp))
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
                     words(false)
-                    chips(Modifier.heightIn(max = 116.dp))
+                    chips(Modifier.heightIn(max = 116.dp), false)
                     buttons()
                 }
             }

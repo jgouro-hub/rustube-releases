@@ -2,7 +2,13 @@ package com.rustube.app.ui
 
 import android.app.Activity
 import android.view.WindowManager
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalConfiguration
+import kotlin.math.abs
+import kotlin.math.sin
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -11,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.sp
 import com.rustube.core.Outline
 import com.rustube.core.Part
@@ -46,9 +51,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -87,56 +89,72 @@ fun outline(env: Env, item: Item): Outline? {
     return o
 }
 
+/** Le téléphone est couché. */
+@Composable
+fun lying(): Boolean = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
+
 /** L'onde du morceau en cours, ses parties et les temps dessous. Un appui ou un glissement y saute ; un appui sur une partie va à son début. */
 @Composable
 fun WaveBar(env: Env, play: PlayState, item: Item, height: Dp = 72.dp) {
     var progress by remember { mutableStateOf(0L to 0L) }
     var dragging by remember(item.key) { mutableStateOf<Float?>(null) }
+    // la tête de lecture à l'écran, et le souffle de l'onde
+    var head by remember(item.key) { mutableStateOf(-1f) }
+    var breath by remember { mutableStateOf(0f) }
     val outline = outline(env, item)
-    LaunchedEffect(Unit) {
+    LaunchedEffect(item.key, play.playing) {
+        var n = 0
         while (true) {
             progress = env.link.progress()
-            delay(250)
+            val (pos, total) = progress
+            val to = dragging ?: if (total > 0) (pos.toFloat() / total).coerceIn(0f, 1f) else 0f
+            // elle glisse vers l'endroit choisi au lieu d'y sauter ; sous le doigt, elle colle
+            head = if (head < 0f || dragging != null || abs(to - head) < 0.003f) to else head + (to - head) * 0.4f
+            breath = if (play.playing) 0.5f + 0.5f * sin(n++ * 0.08f) else breath * 0.8f
+            delay(if (play.playing || abs(to - head) > 0.001f || breath > 0.01f) 33 else 250)
         }
     }
-    val (pos, total) = progress
-    val length by rememberUpdatedState(total)
-    val at = dragging ?: if (total > 0) (pos.toFloat() / total).coerceIn(0f, 1f) else 0f
+    val length by rememberUpdatedState(progress.second)
     fun go() {
         dragging?.let { if (length > 0) env.link.seek((it * length).toLong()) }
         dragging = null
     }
     Column {
         Wave(
-            outline, at,
+            outline,
             Modifier.fillMaxWidth().height(height).semantics { contentDescription = "Avancer dans le morceau" }
-                .pointerInput(item.key) { detectTapGestures { dragging = (it.x / size.width).coerceIn(0f, 1f); go() } }
+                .pointerInput(item.key) { detectTapGestures { x -> val to = (x.x / size.width).coerceIn(0f, 1f); if (length > 0) env.link.seek((to * length).toLong()) } }
                 .pointerInput(item.key) {
-                    detectHorizontalDragGestures(onDragEnd = { go() }, onDragCancel = { dragging = null }) { c, _ -> dragging = (c.position.x / size.width).coerceIn(0f, 1f) }
+                    detectHorizontalDragGestures(onDragEnd = { go() }, onDragCancel = { dragging = null }) { c, _ -> (c.position.x / size.width).coerceIn(0f, 1f).let { dragging = it; head = it } }
                 },
-        )
+            pulse = { breath },
+        ) { head.coerceAtLeast(0f) }
         if (outline != null && outline.parts.isNotEmpty()) {
+            val here by remember(outline) { derivedStateOf { outline.parts.indexOfFirst { head >= it.from && head < it.to } } }
             Spacer(Modifier.height(4.dp))
-            PartStrip(outline, at) { if (length > 0) env.link.seek((it.from * length).toLong()) }
+            PartStrip(outline, here) { if (length > 0) env.link.seek((it.from * length).toLong()) }
             Spacer(Modifier.height(4.dp))
         }
+        val second by remember { derivedStateOf { ((dragging?.let { it * progress.second }?.toLong() ?: progress.first) / 1000).coerceAtLeast(0L) } }
+        val whole by remember { derivedStateOf { progress.second / 1000 } }
         Row(Modifier.fillMaxWidth()) {
-            Hint(Durations.show(((dragging?.let { it * total }?.toLong() ?: pos) / 1000).coerceAtLeast(0L)).ifEmpty { "0:00" }, Modifier.weight(1f))
+            Hint(Durations.show(second).ifEmpty { "0:00" }, Modifier.weight(1f))
             if (outline != null && outline.bpm > 0) Hint("${outline.bpm.roundToInt()} BPM", Modifier.weight(1f))
-            Hint(if (total > 0) Durations.show(total / 1000) else item.duration)
+            Hint(if (whole > 0) Durations.show(whole) else item.duration)
         }
     }
 }
 
-/** Les parties du morceau, à leur place sous l'onde ; leur nom quand il tient. */
+/** Les parties du morceau, à leur place sous l'onde ; leur nom quand il tient. `now` : celle qu'on entend, -1 s'il n'y en a pas. */
 @Composable
-fun PartStrip(outline: Outline, at: Float, onPick: (Part) -> Unit) {
+fun PartStrip(outline: Outline, now: Int, onPick: (Part) -> Unit) {
     Row(Modifier.fillMaxWidth().height(26.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        for (p in outline.parts) {
-            val here = at >= p.from && at < p.to
+        for ((i, p) in outline.parts.withIndex()) {
+            val here = i == now
+            val light by animateFloatAsState(if (here) 1f else 0.42f, tween(350), label = "partie")
             BoxWithConstraints(
                 Modifier.weight((p.to - p.from).coerceAtLeast(0.004f)).fillMaxHeight().clip(RoundedCornerShape(4.dp))
-                    .background(partColor(p.kind).copy(alpha = if (here) 1f else 0.42f)).clickable { onPick(p) }.semantics { contentDescription = p.kind.label },
+                    .background(partColor(p.kind).copy(alpha = light)).clickable { onPick(p) }.semantics { contentDescription = p.kind.label },
                 contentAlignment = Alignment.CenterStart,
             ) {
                 val need = (p.kind.label.length * 6.6f + 8).dp
@@ -159,36 +177,6 @@ fun partColor(k: Part.Kind): Color = when (k) {
     Part.Kind.DROP, Part.Kind.CHORUS -> Flame
 }
 
-/** Aigus, médiums, basses : du plus haut au plus bas. */
-private val BANDS = listOf(0 to Color(0xFFAED8FF), 2 to Color(0xFFFFA838), 1 to Flame)
-
-/**
- * L'onde en trois couleurs : basses rouges, médiums ambre, aigus bleu glacé. Un trait fin tant qu'elle n'est pas là.
- * Avant `at`, c'est joué : couleurs pleines ; après, elles sont assombries.
- */
-@Composable
-fun Wave(outline: Outline?, at: Float, modifier: Modifier, small: Boolean = false) {
-    Canvas(modifier) {
-        val bar = (if (small) 2.5.dp else 3.dp).toPx()
-        val n = (size.width / bar).toInt().coerceAtLeast(1)
-        val round = CornerRadius(bar / 3)
-        for (i in 0 until n) {
-            val dim = if ((i + 0.5f) / n <= at) 0f else if (small) 0.25f else 0.55f
-            fun line(level: Float, color: Color) {
-                val h = (level * size.height).coerceAtLeast(1.5.dp.toPx())
-                drawRoundRect(lerp(color, Crypt, dim), Offset(i * bar, (size.height - h) / 2), Size(bar * 0.68f, h), round)
-            }
-            if (outline == null) {
-                line(0f, if (dim == 0f) Flame else Edge)
-                continue
-            }
-            val from = i * outline.columns / n
-            val to = ((i + 1) * outline.columns / n).coerceIn(from + 1, outline.columns)
-            for ((k, color) in BANDS) line((from until to).maxOf { outline.level(it, k) }, color)
-        }
-    }
-}
-
 /** Garde l'écran allumé tant que la musique joue sur cette page. */
 @Composable
 fun StayAwake(on: Boolean) {
@@ -200,20 +188,45 @@ fun StayAwake(on: Boolean) {
 }
 
 /**
- * L'image en haut d'une page, sur toute la largeur et jusque sous l'heure du téléphone : elle donne le ton.
+ * L'image d'une page : debout, en haut sur toute la largeur et jusque sous l'heure du téléphone ; couché, sur toute la hauteur à gauche.
  * `images` : de la plus belle à la plus sûre ; on passe à la suivante quand une manque.
  */
 @Composable
-fun Hero(images: List<String>, title: String, under: String, ratio: Float = 1.15f, zoom: Float = 1f, onUnder: (() -> Unit)? = null) {
+fun Hero(images: List<String>, title: String, under: String, modifier: Modifier, zoom: Float = 1f, onUnder: (() -> Unit)? = null) {
     val missing = remember(images) { mutableStateListOf<String>() }
     val image = images.firstOrNull { it !in missing }
-    Box(Modifier.fillMaxWidth().aspectRatio(ratio).background(Slab)) {
+    val side = lying()
+    Box(modifier.clipToBounds().background(Slab)) {
         if (image != null) AsyncImage(image, null, Modifier.fillMaxSize().scale(zoom), contentScale = ContentScale.Crop, onError = { missing.add(image) })
         else Icon(Glyph.DISC, Edge, 96.dp, Modifier.align(Alignment.Center))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Crypt.copy(alpha = 0.55f), 0.25f to Color.Transparent, 0.5f to Color.Transparent, 1f to Crypt)))
+        // couché, l'image se fond aussi dans la page à sa droite
+        if (side) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0.7f to Color.Transparent, 1f to Crypt)))
         Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 16.dp, vertical = 10.dp)) {
-            Text(title, color = Bone, fontFamily = Sora, fontSize = 27.sp, lineHeight = 34.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(title, color = Bone, fontFamily = Sora, fontSize = if (side) 23.sp else 27.sp, lineHeight = if (side) 29.sp else 34.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (under.isNotEmpty()) Text(under, (if (onUnder != null) Modifier.clickable(onClick = onUnder) else Modifier).padding(vertical = 4.dp), color = Bone.copy(alpha = 0.85f), fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/**
+ * Une page à image. Debout, l'image ouvre la page et défile avec elle ; couché, elle reste à gauche et la page défile à droite.
+ * `page` reçoit l'image à mettre en tête, ou `null` si elle est déjà placée.
+ */
+@Composable
+fun Paged(env: Env, ratio: Float, hero: @Composable (Modifier) -> Unit, action: (@Composable () -> Unit)? = null, page: @Composable ((@Composable () -> Unit)?) -> Unit) {
+    if (lying()) {
+        Row(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(0.4f).fillMaxHeight()) {
+                hero(Modifier.fillMaxSize())
+                BackOver(env, action)
+            }
+            Box(Modifier.weight(0.6f).fillMaxHeight().windowInsetsPadding(WindowInsets.statusBars).padding(top = 8.dp)) { page(null) }
+        }
+    } else {
+        Box(Modifier.fillMaxSize()) {
+            page { hero(Modifier.fillMaxWidth().aspectRatio(ratio)) }
+            BackOver(env, action)
         }
     }
 }
