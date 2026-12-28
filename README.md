@@ -1,0 +1,39 @@
+<p align="center"><img src="rustube.png" width="160" alt="Rustube: a skull with headphones in a coffin"></p>
+
+# Rustube
+
+**Another Youtube in Rust.**
+
+A desktop music app: paste a YouTube Music link, get tagged files, then listen, sort and dig for more.
+
+## Download
+
+Get the latest version from the [releases page](../../releases/latest).
+
+| System | File |
+| --- | --- |
+| Windows | `Rustube-windows.exe`: one file, nothing to install, no admin rights |
+| macOS (Intel and Apple Silicon) | the macOS file of the release |
+| Linux (x86_64) | `Rustube-linux-x86_64.tar.gz` |
+
+The app is not signed. On first launch, Windows asks you to click "More info", then "Run anyway"; macOS asks you to allow it in Settings, Privacy & Security.
+
+The interface is in French.
+
+## What it does
+
+- **Download** tracks, albums, playlists or whole artists, with tags and cover art. Pause, close the app, resume later.
+- **Library**: browse by folder, artist, album, track or playlist. Your folders stay the way you made them.
+- **Player**: waveform, sections (intro, break, drop, verse, chorus), turntable-style pitch, and a queue that never runs dry.
+- **Bangers**: flame a track you love. The file gets 5 stars, so your DJ software sees it too.
+- **Map**: your artists as a constellation, placed by genre and by how close they are.
+- **Discovery**: similar artists, labels and playlists, starting from an artist or from your own folder.
+- **Sync** (optional): connect your Google account and your bangers, playlists and maps follow you. They live in a hidden folder of your own Drive that only Rustube can read. Your music files are never uploaded.
+
+No account needed, no ads, no tracking.
+
+## Good to know
+
+Rustube downloads [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org) and [Deno](https://deno.com) the first time it needs them. It is not affiliated with YouTube or Google. Only download music you have the right to download.
+
+This repository holds the releases only; the source code is not public. Found a bug? Open an [issue](../../issues).
