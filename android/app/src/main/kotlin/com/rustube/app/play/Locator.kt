@@ -47,18 +47,26 @@ class Locator(private val repo: Repo, private val music: YtMusic, private val re
     }
 
     /** L'adresse du son. Bloquant. Lève [PlayFailed]. */
-    fun stream(item: Item): Uri {
+    fun stream(item: Item): Uri = Uri.parse(found(item).url)
+
+    /** La version la plus légère du même son. Bloquant. Lève [PlayFailed]. */
+    fun light(item: Item): String = found(item).light
+
+    /** L'identifiant YouTube déjà connu, sans rien chercher. */
+    fun known(item: Item): String = item.video.ifEmpty { repo.videoOf(item.key) }
+
+    private fun found(item: Item): AudioStream {
         val video = video(item)
         val now = System.currentTimeMillis()
         streams[video]?.let { f ->
             // une adresse sert quelques heures ; un refus n'est pas redemandé dans la minute
-            if (f.stream != null && now - f.at < 2 * 3_600_000) return Uri.parse(f.stream.url)
+            if (f.stream != null && now - f.at < 2 * 3_600_000) return f.stream
             if (f.fail != null && now - f.at < 60_000) throw f.fail
         }
         try {
             val s = resolver.resolve(video)
             streams[video] = Found(s, null, now)
-            return Uri.parse(s.url)
+            return s
         } catch (e: StreamUnavailable) {
             val fail = PlayFailed(e.why, e.message ?: "Ce morceau ne peut pas être lu.")
             if (e.why != StreamFail.OFFLINE) streams[video] = Found(null, fail, now)

@@ -65,6 +65,9 @@ object Media {
 
     /** La pochette d'une vidéo. */
     fun cover(video: String): String = "https://i.ytimg.com/vi/$video/hqdefault.jpg"
+
+    /** La même, en petit, pour les listes. */
+    fun thumb(video: String): String = "https://i.ytimg.com/vi/$video/mqdefault.jpg"
 }
 
 /** Ce que le lecteur a à dire à l'écran, en plus de ce que Media3 transmet déjà. */

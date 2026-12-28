@@ -21,6 +21,7 @@ Il faut un JDK 17 complet et les outils Android en ligne de commande (`sdk.dir` 
 ~/android-sdk/cmdline-tools/latest/bin/sdkmanager --licenses
 
 ./gradlew :core:test :net:test      # les essais, sans SDK Android
+./gradlew :app:testDebugUnitTest    # dessine chaque écran dans app/build/ecrans
 ./gradlew :app:assembleRelease      # l'APK : app/build/outputs/apk/release/app-release.apk
 ```
 

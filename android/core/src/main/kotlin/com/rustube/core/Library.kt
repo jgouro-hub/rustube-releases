@@ -35,6 +35,9 @@ data class Item(
 
 data class Playlist(val id: String, val name: String, val dir: String, val tracks: List<Item>, val at: Long)
 
+/** Un artiste de la bibliothèque et ses morceaux. */
+data class Shelf(val key: String, val name: String, val tracks: List<Item>)
+
 /** Tout ce que l'appli montre, tiré des lignes connues. */
 class Library(known: Map<RecKey, Rec>) {
     /** Bangers : les morceaux flammés, le plus récent d'abord. */
@@ -81,6 +84,27 @@ class Library(known: Map<RecKey, Rec>) {
         playlists = p.sortedWith(compareBy<Playlist> { it.name.lowercase() }.thenBy { it.id })
         tracks = t.sortedWith(compareByDescending<Item> { it.at }.thenBy { it.key })
     }
+
+    /** Toute la bibliothèque, une fois chaque morceau, par titre. */
+    val all: List<Item> by lazy {
+        (tracks + flames + playlists.flatMap { it.tracks }).distinctBy { it.key }.sortedWith(compareBy<Item> { Keys.norm(it.title) }.thenBy { it.key })
+    }
+
+    /** Les artistes, par nom ; un morceau à plusieurs compte pour chacun. */
+    val artists: List<Shelf> by lazy {
+        val names = HashMap<String, String>()
+        val lists = HashMap<String, ArrayList<Item>>()
+        for (t in all) for (a in Keys.splitArtists(t.artist).distinctBy(Keys::norm)) {
+            val key = Keys.norm(a).ifEmpty { continue }
+            // « Vinka » plutôt que « VINKA »
+            names.merge(key, a) { old, new -> if (old == old.uppercase() && new != new.uppercase()) new else old }
+            lists.getOrPut(key) { ArrayList() }.add(t)
+        }
+        lists.map { (key, l) -> Shelf(key, names.getValue(key), l) }.sortedBy { it.key }
+    }
+
+    /** Les morceaux d'un artiste. */
+    fun by(artist: String): List<Item> = Keys.norm(artist).let { k -> artists.firstOrNull { it.key == k }?.tracks.orEmpty() }
 
     private fun note(key: String, video: String) {
         if (video.isNotEmpty()) videos.putIfAbsent(key, video)

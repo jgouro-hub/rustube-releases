@@ -18,8 +18,8 @@ android {
         applicationId = "com.rustube.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
 
     signingConfigs {
@@ -50,6 +50,8 @@ android {
     }
 
     buildFeatures { compose = true }
+
+    testOptions { unitTests.isIncludeAndroidResources = true }
 
     // Personne ne peut lancer lint ici avant la première vraie compilation : il ne doit pas bloquer l'APK.
     lint { checkReleaseBuilds = false }
@@ -85,4 +87,10 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.coil.compose)
     implementation(libs.coil.okhttp)
+
+    // dessine les écrans sans téléphone
+    testImplementation(platform(libs.compose.bom))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    testImplementation("org.robolectric:robolectric:4.16")
 }

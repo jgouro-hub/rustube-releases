@@ -34,7 +34,7 @@ class NewPipeResolverTest : WebTest() {
 
     @Test
     fun `prend le plus haut débit`() {
-        assertEquals(AudioStream("https://x/251", "audio/webm", 150_000, "webm"), best(listOf(m4a, opus, opus.copy(url = "https://x/249", bitrate = 50_000))))
+        assertEquals(AudioStream("https://x/251", "audio/webm", 150_000, "webm", "https://x/249"), best(listOf(m4a, opus, opus.copy(url = "https://x/249", bitrate = 50_000))))
     }
 
     @Test

@@ -82,10 +82,12 @@ internal fun candidate(s: PipeStream) = Candidate(
 private val PLAYABLE = setOf("audio/mp4", "audio/webm", "audio/mpeg", "audio/ogg")
 
 /** Le meilleur son qu'ExoPlayer lit d'une simple adresse : la voix d'origine d'abord, puis le plus haut débit. */
-internal fun best(l: List<Candidate>): AudioStream? = l
-    .filter { it.progressive && !it.url.isNullOrEmpty() && it.mime in PLAYABLE }
-    .maxWithOrNull(compareBy({ -rank(it.track) }, { it.bitrate }))
-    ?.let { AudioStream(it.url!!, it.mime!!, it.bitrate, it.ext) }
+internal fun best(l: List<Candidate>): AudioStream? {
+    val ok = l.filter { it.progressive && !it.url.isNullOrEmpty() && it.mime in PLAYABLE }
+    val top = ok.maxWithOrNull(compareBy({ -rank(it.track) }, { it.bitrate })) ?: return null
+    val light = ok.filter { rank(it.track) == rank(top.track) && it.bitrate > 0 }.minByOrNull { it.bitrate } ?: top
+    return AudioStream(top.url!!, top.mime!!, top.bitrate, top.ext, light.url!!)
+}
 
 private fun rank(t: AudioTrackType?): Int = when (t) {
     null, AudioTrackType.ORIGINAL -> 0

@@ -6,6 +6,7 @@ import androidx.room.Room
 import com.rustube.app.data.Db
 import com.rustube.app.data.Repo
 import com.rustube.app.play.Locator
+import com.rustube.app.play.Waves
 import com.rustube.app.sync.Auth
 import com.rustube.app.sync.Syncer
 import com.rustube.app.update.Updater
@@ -33,6 +34,7 @@ class Graph(context: Context) {
     val syncer = Syncer(context, repo, auth, http, prefs, scope)
     val updater = Updater(context, http, scope)
     val locator = Locator(repo, music, NewPipeResolver(http))
+    val waves = Waves(context, locator, scope)
 
     init {
         repo.onChange = { syncer.pushSoon() }

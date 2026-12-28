@@ -41,7 +41,8 @@ class Repo(private val db: Db, private val prefs: SharedPreferences, scope: Coro
     private val edits = Edits(device)
 
     val known: StateFlow<Map<RecKey, Rec>> = all
-    val library: StateFlow<Library> = all.map { Library(it) }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, Library.EMPTY)
+    val library: StateFlow<Library> = all.map { l -> Library(l).apply { all.size; artists.size } } // rangée ici plutôt que sur le fil de l'écran
+        .flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, Library.EMPTY)
 
     suspend fun load() {
         val map = HashMap<RecKey, Rec>()

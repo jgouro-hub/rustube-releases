@@ -30,7 +30,11 @@ class CloudDenied(message: String = "Connexion à Google nécessaire.") : Except
 class CloudMissing(message: String = "Fichier introuvable dans le Drive.") : java.io.IOException(message)
 
 /** Le son d'un morceau, prêt à être lu. */
-data class AudioStream(val url: String, val mime: String, val bitrate: Int, val ext: String)
+data class AudioStream(
+    val url: String, val mime: String, val bitrate: Int, val ext: String,
+    /** Le même son dans sa version la plus légère, pour en dessiner l'onde. */
+    val light: String = url,
+)
 
 /** Pourquoi un morceau ne peut pas être lu. */
 enum class StreamFail {

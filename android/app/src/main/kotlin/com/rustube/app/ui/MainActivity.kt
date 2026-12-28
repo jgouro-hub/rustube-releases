@@ -61,11 +61,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Les écrans. Les quatre premiers sont les onglets du bas. */
+/** Les écrans. */
 sealed interface Screen {
     data object Home : Screen
     data object Search : Screen
     data object Bangerz : Screen
+    data object Shelf : Screen
+    data object Selecta : Screen
+    data object Full : Screen
     data object Playlists : Screen
     data class PlaylistPage(val id: String) : Screen
     data class Card(val item: Item) : Screen
@@ -90,6 +93,7 @@ class Env(
     val stack: SnapshotStateList<Screen>,
     val scope: CoroutineScope,
     val search: SearchMemory,
+    val shelf: ShelfMemory,
     private val say: (String) -> Unit,
     /** Lance la connexion à Google. */
     val connect: () -> Unit,
@@ -164,6 +168,7 @@ private fun Root(g: Graph, link: PlayerLink) {
     val stack = remember { mutableStateListOf<Screen>(Screen.Home) }
     val scope = rememberCoroutineScope()
     val search = remember { SearchMemory() }
+    val shelf = remember { ShelfMemory() }
     var note by remember { mutableStateOf("") }
     var noteId by remember { mutableStateOf(0) }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -196,7 +201,7 @@ private fun Root(g: Graph, link: PlayerLink) {
             notify.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
-    val env = remember { Env(g, link, stack, scope, search, { note = it; noteId++ }, connect, beforePlay) }
+    val env = remember { Env(g, link, stack, scope, search, shelf, { note = it; noteId++ }, connect, beforePlay) }
 
     LaunchedEffect(noteId) {
         if (note.isNotEmpty()) {
@@ -217,6 +222,9 @@ private fun Root(g: Graph, link: PlayerLink) {
                 Screen.Home -> HomeScreen(env, lib, play)
                 Screen.Search -> SearchScreen(env, lib, play)
                 Screen.Bangerz -> BangerzScreen(env, lib, play)
+                Screen.Shelf -> ShelfScreen(env, lib, play)
+                Screen.Full -> FullScreen(env, lib, play)
+                Screen.Selecta -> SelectaScreen(env, lib, play)
                 Screen.Playlists -> PlaylistsScreen(env, lib)
                 is Screen.PlaylistPage -> PlaylistScreen(env, lib, play, screen.id)
                 is Screen.Card -> CardScreen(env, lib, play, screen.item)
@@ -227,8 +235,9 @@ private fun Root(g: Graph, link: PlayerLink) {
         }
         if (error.isNotEmpty()) Banner(error, strong = true) { PlayNotes.error.value = "" }
         if (note.isNotEmpty()) Banner(note, strong = false) { note = "" }
-        if (screen != Screen.Player && play.current != null) MiniPlayer(env, lib, play)
-        if (screen != Screen.Player) Tabs(env, screen)
+        val whole = screen == Screen.Player || screen == Screen.Selecta || screen == Screen.Full
+        if (!whole && play.current != null) MiniPlayer(env, lib, play)
+        if (!whole) Tabs(env)
     }
 }
 
@@ -247,12 +256,14 @@ private fun Banner(text: String, strong: Boolean, onClose: () -> Unit) {
 
 /** Le morceau en cours, toujours sous la main : un appui ouvre le lecteur. */
 @Composable
-private fun MiniPlayer(env: Env, lib: Library, play: PlayState) {
+fun MiniPlayer(env: Env, lib: Library, play: PlayState) {
     val item = play.current ?: return
     Row(
-        Modifier.fillMaxWidth().background(Slab).clickable { env.open(Screen.Player) }.padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().background(Slab).clickable { env.open(Screen.Player) }.padding(start = 8.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Cover(env, item, Modifier.size(44.dp))
+        Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(item.title, color = Bone, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(if (play.loading) "Chargement…" else item.artist, color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -264,13 +275,13 @@ private fun MiniPlayer(env: Env, lib: Library, play: PlayState) {
 }
 
 @Composable
-private fun Tabs(env: Env, screen: Screen) {
+fun Tabs(env: Env) {
     Row(Modifier.fillMaxWidth().background(Field).height(58.dp), verticalAlignment = Alignment.CenterVertically) {
         val root = env.stack.firstOrNull() ?: Screen.Home
         for ((tab, glyph, name) in listOf(
             Triple(Screen.Home, Glyph.HOME, "Accueil"),
             Triple(Screen.Search, Glyph.SEARCH, "Chercher"),
-            Triple(Screen.Bangerz, Glyph.FLAME, "Bangers"),
+            Triple(Screen.Shelf, Glyph.SHELF, "Biblio"),
             Triple(Screen.Playlists, Glyph.LIST, "Playlists"),
         )) {
             val on = root == tab
