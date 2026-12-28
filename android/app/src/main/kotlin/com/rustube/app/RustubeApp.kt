@@ -31,14 +31,15 @@ class Graph(context: Context) {
     val music = YtMusic(http)
     val deezer = Deezer(http)
     val auth = Auth(context, prefs)
-    val syncer = Syncer(context, repo, auth, http, prefs, scope)
     val updater = Updater(context, http, scope)
     val locator = Locator(repo, music, NewPipeResolver(http))
-    val waves = Waves(context, locator, scope)
+    val waves = Waves(context, locator, http, scope)
+    val syncer = Syncer(context, repo, auth, waves, http, prefs, scope)
 
     init {
         repo.onChange = { syncer.pushSoon() }
         scope.launch {
+            launch { waves.load() }
             repo.load()
             syncer.start()
         }

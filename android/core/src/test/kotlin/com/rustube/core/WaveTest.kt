@@ -1,35 +1,34 @@
 package com.rustube.core
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import kotlin.math.PI
-import kotlin.math.sin
 
 class WaveTest {
-    private fun WaveMaker.tone(hz: Double, amp: Double, secs: Int) =
-        repeat(48_000 * secs) { i -> val s = (amp * sin(2 * PI * hz * i / 48_000)).toFloat(); add(s); add(s) }
+    private val wave = "_Ag".repeat(200)
 
     @Test
-    fun `on voit le break et le drop`() {
-        val w = WaveMaker(2, 48_000)
-        w.tone(1000.0, 0.2, 10)
-        w.tone(60.0, 0.9, 10)
-        val o = w.done(100)
-        fun v(col: Int, i: Int) = o[col * 2 + i].toInt() and 0xff
-        assertEquals(200, o.size)
-        assertTrue(v(75, 0) > 3 * v(25, 0))
-        assertTrue(v(75, 1) > 100 && v(25, 1) < 10)
+    fun `on lit l'onde et les parties du PC`() {
+        val o = Outline.read(wave, "174.0|I0 D250 X300 B600 D700 O900")!!
+        assertEquals(200, o.columns)
+        assertEquals(listOf(1f, 0f, 32 / 63f), (0..2).map { o.level(199, it) })
+        assertEquals(174f, o.bpm)
+        assertEquals(listOf("Intro", "Drop", "Break", "Drop", "Outro"), o.parts.map { it.kind.label })
+        assertEquals(Part(Part.Kind.DROP, 0.25f, 0.6f), o.parts[1])
+        assertEquals(1f, o.parts.last().to)
+        assertEquals(0.7f, o.nextDrop(0.25f)!!.from)
+        assertEquals(0.25f, o.nextDrop(0.8f)!!.from)
+        assertNull(Outline.read(wave)!!.nextDrop(0f))
     }
 
     @Test
-    fun `le silence n'a pas d'onde`() {
-        assertEquals(0, WaveMaker(2, 48_000).done().size)
-        val w = WaveMaker(1, 8_000)
-        repeat(8_000) { w.add(0f) }
-        assertEquals(0, w.done().size)
-        w.add(1f)
-        // très court : chaque colonne a quand même une valeur
-        assertEquals(800, WaveMaker(1, 8_000).apply { repeat(500) { add(0.5f) } }.done().size)
+    fun `un fichier abime est ignore ligne par ligne`() {
+        assertNull(Outline.read(""))
+        assertNull(Outline.read("é".repeat(600)))
+        assertTrue(Outline.read(wave, "n'importe quoi|")!!.parts.isEmpty())
+        val l = Outline.lines("a|b\t$wave\t128.0|I0\ncoupé\nc|d\tcourt\t\ne|f\t$wave\t\n")
+        assertEquals(setOf("a|b", "e|f"), l.keys)
+        assertTrue(WaveFile.ours("ondes-${"a1".repeat(8)}.txt") && !WaveFile.ours("ondes-x.txt"))
     }
 }

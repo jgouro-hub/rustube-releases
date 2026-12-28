@@ -9,3 +9,6 @@ keystore.properties
 .idea/
 *.iml
 .kotlin/
+app/src/main/jniLibs/
+moteur/target/
+app/src/test/jniLibs/

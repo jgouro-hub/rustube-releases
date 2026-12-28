@@ -54,7 +54,11 @@ val Muted = Color(0xFF9E9EA3)
 val Flame = Color(0xFFEE2634)
 val OnFlame = Color.White
 
+/** Le nom de l'appli seulement. */
 val Anton = FontFamily(Font(R.font.anton_regular))
+
+/** Les titres. */
+val Sora = FontFamily(Font(R.font.sora_extrabold))
 
 private val Scheme = darkColorScheme(
     primary = Flame, onPrimary = OnFlame, secondary = Muted, onSecondary = Crypt, tertiary = Muted, onTertiary = Crypt,
@@ -85,7 +89,8 @@ enum class Glyph(val path: String, val filled: Boolean) {
     DISC("M3.5,12 a8.5,8.5 0 1,0 17,0 a8.5,8.5 0 1,0 -17,0 Z M9.5,12 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 Z", false),
     SHELF("M5,5 V19 M9.5,5 V19 M13.5,5.5 L18.5,18.5", false),
     AHEAD("M5,6 L12,12 L5,18 M12,6 L19,12 L12,18", false),
-    FULL("M4,9 V4 H9 M15,4 H20 V9 M20,15 V20 H15 M9,20 H4 V15", false),
+    DOWN("M12,4 V15 M7,10.5 L12,15.5 L17,10.5 M5,20 H19", false),
+    WAITING("M4,12 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0 Z M12,7.5 V12 L15,14", false),
     CLOUD("M7,18 H17 a4,4 0 0,0 0.5,-7.9 a5.5,5.5 0 0,0 -10.6,1.2 A3.5,3.5 0 0,0 7,18 Z", false),
 }
 
@@ -145,16 +150,16 @@ fun PlainButton(text: String, modifier: Modifier = Modifier, glyph: Glyph? = nul
     }
 }
 
-/** Un titre d'écran ou de section, dans la police des affiches. */
+/** Un titre d'écran ou de section, dans la police des titres. */
 @Composable
 fun Title(text: String, modifier: Modifier = Modifier, small: Boolean = false) =
-    Text(text, modifier, color = Bone, fontFamily = Anton, fontSize = if (small) 20.sp else 28.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(text, modifier, color = Bone, fontFamily = Sora, fontSize = if (small) 17.sp else 22.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
 @Composable
 fun Hint(text: String, modifier: Modifier = Modifier) = Text(text, modifier, color = Muted, fontSize = 14.sp)
 
 /**
- * La ligne d'un morceau. Un appui sur la ligne ouvre sa fiche ; seule la pochette, à gauche, lance la lecture.
+ * La ligne d'un morceau. Un appui sur la ligne ouvre sa fiche ; son onde et sa pochette lancent la lecture.
  * @param extra un bouton de plus à droite, avant la flamme
  */
 @Composable
@@ -162,13 +167,13 @@ fun TrackRow(env: Env, item: Item, lit: Boolean, playing: Boolean, onOpen: () ->
     Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(52.dp).clickable(role = Role.Button, onClick = onPlay).semantics { contentDescription = "Écouter ${item.title}" }, contentAlignment = Alignment.Center) {
             Cover(env, item, Modifier.size(52.dp))
-            Box(Modifier.size(28.dp).clip(CircleShape).background(if (playing) Flame else Color(0xA6000000)), contentAlignment = Alignment.Center) { Icon(Glyph.PLAY, OnFlame, 16.dp) }
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(item.title.ifEmpty { "Sans titre" }, color = if (playing) Flame else Bone, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val under = listOf(item.artist, item.duration).filter { it.isNotEmpty() }.joinToString("  ·  ")
             if (under.isNotEmpty()) Text(under, color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Wave(outline(env, item), if (playing) 1f else 0f, Modifier.fillMaxWidth().height(26.dp).clickable(role = Role.Button, onClick = onPlay).padding(vertical = 2.dp).semantics { contentDescription = "Écouter ${item.title}" }, small = true)
         }
         if (extra != null) extra()
         FlameTap(lit, onClick = onFlame)

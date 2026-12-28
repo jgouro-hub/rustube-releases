@@ -9,7 +9,7 @@ data class Song(val id: String, val artist: String, val title: String, val durat
 data class Neighbor(val name: String, val id: Long, val fans: Long = 0, val picture: String = "")
 
 /** Un fichier du dossier caché de l'appli dans le Drive. */
-data class CloudFile(val id: String, val name: String)
+data class CloudFile(val id: String, val name: String, /** Empreinte du contenu ; vide si inconnue. */ val print: String = "")
 
 /**
  * Le dossier caché de l'appli. Les appels bloquent : à faire hors du fil de l'écran.

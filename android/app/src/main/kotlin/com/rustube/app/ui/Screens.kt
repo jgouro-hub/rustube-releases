@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,8 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -36,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -85,7 +81,7 @@ fun HomeScreen(env: Env, lib: Library, play: PlayState) {
             Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Image(painterResource(R.drawable.skull), null, Modifier.size(44.dp))
                 Spacer(Modifier.width(8.dp))
-                Title("RUSTUBE", Modifier.weight(1f))
+                Text("RUSTUBE", Modifier.weight(1f), color = Bone, fontFamily = Anton, fontSize = 28.sp)
                 IconTap(Glyph.CLOUD, "Google Drive et synchronisation", if (connected && !sync.denied) Bone else Muted) { env.open(Screen.Account) }
             }
             UpdateCard(env)
@@ -106,14 +102,15 @@ fun HomeScreen(env: Env, lib: Library, play: PlayState) {
                 Shortcut(Glyph.FLAME, "Bangers", lib.flames.size, Modifier.weight(1f)) { env.open(Screen.Bangerz) }
                 Shortcut(Glyph.LIST, "Playlists", lib.playlists.size, Modifier.weight(1f)) { env.tab(Screen.Playlists) }
             }
+            WaitingCard(env, lib)
             Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Title("À trier", Modifier.weight(1f), small = true)
                 if (sort.isNotEmpty()) MainButton("Selecta", glyph = Glyph.FLAME) { env.play(sort); env.open(Screen.Selecta) }
             }
             if (sort.isEmpty()) {
                 Hint(
-                    if (connected) "Rien à trier. Les morceaux téléchargés sur ton PC ces 30 derniers jours arrivent ici. Tu peux aussi chercher un son."
-                    else "Rien à trier pour l'instant. Cherche un son et flamme ce qui te plaît.",
+                    if (connected) "Rien à trier. Les morceaux téléchargés sur ton PC ces 30 derniers jours arrivent ici."
+                    else "Rien à trier pour l'instant. Tes sons arrivent ici une fois ton Google Drive connecté.",
                     Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                 )
             }
@@ -149,54 +146,13 @@ private fun Shortcut(glyph: Glyph, name: String, count: Int, modifier: Modifier,
     }
 }
 
-// ---------- recherche ----------
-
-@Composable
-fun SearchScreen(env: Env, lib: Library, play: PlayState) {
-    val s = env.search
-    fun run() {
-        val q = s.query.trim()
-        if (q.isEmpty() || s.busy) return
-        s.busy = true
-        s.note = ""
-        env.scope.launch {
-            try {
-                s.hits = withContext(Dispatchers.IO) { env.g.music.search(q) }.map { Item.of(it) }
-                s.asked = q
-                if (s.hits.isEmpty()) s.note = "Rien trouvé pour « $q »."
-            } catch (e: Exception) {
-                s.note = "La recherche n'a pas abouti. Vérifie le réseau."
-            }
-            s.busy = false
-        }
-    }
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = s.query,
-                onValueChange = { s.query = it },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                placeholder = { Text("Titre ou artiste", color = Muted) },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { run() }),
-            )
-            Spacer(Modifier.width(6.dp))
-            IconTap(Glyph.SEARCH, "Chercher", OnFlame, Flame, size = 50.dp) { run() }
-        }
-        if (s.busy) Hint("Recherche…", Modifier.padding(14.dp))
-        if (s.note.isNotEmpty()) Hint(s.note, Modifier.padding(14.dp))
-        Tracks(env, lib, play, s.hits)
-    }
-}
-
 // ---------- Bangers ----------
 
 @Composable
 fun BangerzScreen(env: Env, lib: Library, play: PlayState) {
     Column(Modifier.fillMaxSize()) {
         Header(env, "Bangers") { if (lib.flames.isNotEmpty()) MainButton("Écouter", glyph = Glyph.PLAY) { env.play(lib.flames) } }
-        if (lib.flames.isEmpty()) Hint("Aucune flamme pour l'instant. Écoute, et flamme ce qui te plaît.", Modifier.padding(14.dp))
+        if (lib.flames.isEmpty()) Hint("Aucun banger pour l'instant. Écoute, et touche la flamme quand ça te plaît.", Modifier.padding(14.dp))
         Tracks(env, lib, play, lib.flames)
     }
 }
@@ -209,8 +165,13 @@ fun PlaylistsScreen(env: Env, lib: Library) {
     Column(Modifier.fillMaxSize()) {
         Header(env, "Playlists") { MainButton("Nouvelle", glyph = Glyph.PLUS) { creating = true } }
         if (lib.playlists.isEmpty()) Hint("Aucune playlist. Crée-en une, puis ajoute des morceaux depuis leur fiche.", Modifier.padding(14.dp))
+        val genre = env.shelf.genre.takeIf { it in lib.genres } ?: ""
+        GenreBar(lib, genre) { env.shelf.genre = it }
+        // rangées par genre, comme sur le PC
+        val lists = lib.playlists.filter { genre.isEmpty() || it.dir.substringBefore('/') == genre }.sortedBy { it.dir.lowercase() }
+        if (lists.isEmpty() && lib.playlists.isNotEmpty()) Hint("Aucune playlist dans $genre.", Modifier.padding(14.dp))
         LazyColumn(Modifier.fillMaxSize()) {
-            itemsIndexed(lib.playlists) { _, p ->
+            itemsIndexed(lists) { _, p ->
                 Row(Modifier.fillMaxWidth().clickable { env.open(Screen.PlaylistPage(p.id)) }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (p.tracks.isEmpty()) Icon(Glyph.LIST, Muted, 22.dp, Modifier.padding(15.dp)) else Cover(env, p.tracks.first(), Modifier.size(52.dp))
                     Spacer(Modifier.width(12.dp))
@@ -224,8 +185,8 @@ fun PlaylistsScreen(env: Env, lib: Library) {
             }
         }
     }
-    if (creating) NameDialog("Nouvelle playlist", "Créer", onClose = { creating = false }) { name ->
-        env.act("Playlist créée.") { env.g.repo.createPlaylist(name).isNotEmpty() }
+    if (creating) NameDialog(lib, "Créer", env.shelf.genre, onClose = { creating = false }) { name, dir ->
+        env.act("Playlist créée.") { env.g.repo.createPlaylist(name, dir).isNotEmpty() }
         creating = false
     }
 }
@@ -237,13 +198,21 @@ internal fun count(n: Int) = when (n) {
 }
 
 @Composable
-fun NameDialog(title: String, verb: String, onClose: () -> Unit, onDone: (String) -> Unit) {
+/** Nom et genre d'une nouvelle playlist : sur le PC, elle sera un dossier de ce genre. */
+fun NameDialog(lib: Library, verb: String, genre: String, onClose: () -> Unit, onDone: (String, String) -> Unit) {
     var name by remember { mutableStateOf("") }
+    var dir by remember { mutableStateOf(genre.takeIf { it in lib.genres } ?: "") }
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text(title, color = Bone) },
-        text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, placeholder = { Text("Son nom", color = Muted) }) },
-        confirmButton = { MainButton(verb) { onDone(name) } },
+        title = { Text("Nouvelle playlist", color = Bone) },
+        text = {
+            Column {
+                OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, placeholder = { Text("Son nom", color = Muted) })
+                Spacer(Modifier.height(12.dp))
+                GenrePick(lib, dir) { dir = if (it == dir) "" else it }
+            }
+        },
+        confirmButton = { MainButton(verb) { onDone(name, dir) } },
         dismissButton = { PlainButton("Annuler") { onClose() } },
         containerColor = Slab,
     )
@@ -252,18 +221,30 @@ fun NameDialog(title: String, verb: String, onClose: () -> Unit, onDone: (String
 @Composable
 fun PlaylistScreen(env: Env, lib: Library, play: PlayState, id: String) {
     val p = lib.playlists.firstOrNull { it.id == id }
-    Column(Modifier.fillMaxSize()) {
-        Header(env, p?.name ?: "Playlist") { if (p != null && p.tracks.isNotEmpty()) MainButton("Écouter", glyph = Glyph.PLAY) { env.play(p.tracks) } }
+    Box(Modifier.fillMaxSize()) {
         if (p == null) {
-            Hint("Cette playlist n'existe plus.", Modifier.padding(14.dp))
+            Hint("Cette playlist n'existe plus.", Modifier.align(Alignment.Center))
         } else {
-            if (p.tracks.isEmpty()) Hint("Cette playlist est vide. Ajoute des morceaux depuis leur fiche.", Modifier.padding(14.dp))
-            Tracks(env, lib, play, p.tracks, extra = { item ->
+            val video = p.tracks.map { env.g.repo.complete(it).video }.firstOrNull { it.isNotEmpty() }
+            Tracks(env, lib, play, p.tracks, top = {
+                Column {
+                    Hero(covers(video ?: ""), p.name, listOf(p.dir, count(p.tracks.size)).filter { it.isNotEmpty() }.joinToString(", "), 1.4f)
+                    if (p.tracks.isEmpty()) Hint("Ajoute des morceaux depuis leur fiche ou depuis Selecta.", Modifier.padding(14.dp))
+                    else Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        MainButton("Écouter", Modifier.weight(1f), Glyph.PLAY) { env.play(p.tracks) }
+                        PlainButton("Selecta", Modifier.weight(1f), Glyph.FLAME) { env.play(p.tracks); env.open(Screen.Selecta) }
+                    }
+                }
+            }, extra = { item ->
                 IconTap(Glyph.CLOSE, "Retirer de la playlist", Muted, icon = 18.dp) { env.act("Retiré de « ${p.name} ».") { env.g.repo.removeFromPlaylist(p.id, item.key) } }
             })
         }
+        BackOver(env)
     }
 }
+
+/** Les images d'une vidéo, de la plus grande à la plus sûre. */
+internal fun covers(video: String): List<String> = if (video.isEmpty()) emptyList() else listOf(Media.wide(video), Media.cover(video))
 
 // ---------- fiche d'un morceau ----------
 
@@ -274,29 +255,28 @@ fun CardScreen(env: Env, lib: Library, play: PlayState, item: Item) {
     val lit = lib.isLit(item)
     val heard = lib.isHeard(item)
     val inLists = remember(item, lib) { lib.listsWith(item.key) }
+    var wishing by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Header(env, "Morceau")
+        Hero(covers(full.video), item.title.ifEmpty { "Sans titre" }, item.artist) { env.open(Screen.Artist(com.rustube.core.Keys.splitArtists(item.artist).firstOrNull() ?: item.artist)) }
         run {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).background(Slab), contentAlignment = Alignment.Center) {
-                    Icon(Glyph.DISC, Edge, 72.dp)
-                    if (full.video.isNotEmpty()) AsyncImage(model = Media.cover(full.video), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                Spacer(Modifier.height(6.dp))
+                if (play.current?.key == item.key) WaveBar(env, play, item, 60.dp)
+                else {
+                    val o = outline(env, full)
+                    Wave(o, 0f, Modifier.fillMaxWidth().height(60.dp).clickable { env.play(listOf(item)) })
+                    if (o != null && o.parts.isNotEmpty()) {
+                        Spacer(Modifier.height(4.dp))
+                        PartStrip(o, -1f) { env.play(listOf(item)) }
+                    }
                 }
-                Spacer(Modifier.height(10.dp))
-                // l'onde se connaît dès la première écoute
-                val waves by env.g.waves.known.collectAsStateWithLifecycle()
-                LaunchedEffect(item.key) { if (play.current?.key != item.key) env.g.waves.ask(full, make = false) }
-                if (play.current?.key == item.key) WaveBar(env, play, item, 48.dp) else waves[item.key]?.let { Wave(it, 0f, Modifier.fillMaxWidth().height(48.dp)) }
-                Spacer(Modifier.height(10.dp))
-                Text(item.title.ifEmpty { "Sans titre" }, color = Bone, fontFamily = Anton, fontSize = 26.sp)
-                if (item.artist.isNotEmpty()) {
-                    Text(item.artist, Modifier.clickable { env.open(Screen.Artist(com.rustube.core.Keys.splitArtists(item.artist).firstOrNull() ?: item.artist)) }.padding(vertical = 6.dp), color = Muted, fontSize = 17.sp)
-                }
-                if (item.duration.isNotEmpty()) Hint(item.duration)
+                val about = listOf(lib.genreOf(item), item.duration).filter { it.isNotEmpty() }.joinToString(", ")
+                if (about.isNotEmpty()) Hint(about, Modifier.padding(top = 6.dp))
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     MainButton("Écouter", Modifier.weight(1f), Glyph.PLAY) { env.play(listOf(item)) }
-                    PlainButton(if (lit) "Flammé" else "Flammer", Modifier.weight(1f), if (lit) Glyph.FLAME else Glyph.FLAME_OFF, on = lit) { env.flame(item) }
+                    PlainButton("Banger", Modifier.weight(1f), if (lit) Glyph.FLAME else Glyph.FLAME_OFF, on = lit) { env.flame(item) }
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -304,6 +284,15 @@ fun CardScreen(env: Env, lib: Library, play: PlayState, item: Item) {
                     PlainButton("À la file", Modifier.weight(1f)) { env.link.enqueue(full); env.note("Ajouté à la fin de la file.") }
                 }
                 Spacer(Modifier.height(10.dp))
+                val wished = lib.isWished(item)
+                if (!lib.isHad(item)) {
+                    PlainButton(if (wished) "Dans la file de téléchargement" else "Télécharger sur le PC", Modifier.fillMaxWidth(), if (wished) Glyph.WAITING else Glyph.DOWN, on = wished) {
+                        if (wished) env.act("Retiré de la file.") { env.g.repo.unwish(item.key) }
+                        else if (lib.genres.isEmpty()) env.wish(lib, full)
+                        else wishing = true
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
                 PlainButton("Ajouter à une playlist", Modifier.fillMaxWidth(), Glyph.PLUS) { picking = true }
                 Spacer(Modifier.height(10.dp))
                 PlainButton(if (heard) "Écouté : remettre à trier" else "Marquer comme écouté", Modifier.fillMaxWidth(), Glyph.CHECK, on = heard) {
@@ -317,6 +306,9 @@ fun CardScreen(env: Env, lib: Library, play: PlayState, item: Item) {
             }
         }
     }
+    BackOver(env)
+    }
+    if (wishing) WishDialog(env, lib, full) { wishing = false }
     if (picking) PlaylistPicker(env, lib, full) { picking = false }
 }
 
@@ -330,7 +322,7 @@ private fun PlaylistPicker(env: Env, lib: Library, track: Item, onClose: () -> U
         title = { Text("Ajouter à…", color = Bone) },
         text = {
             LazyColumn {
-                itemsIndexed(lib.playlists) { _, p ->
+                itemsIndexed(lib.playlists.sortedBy { it.dir.substringBefore('/') != lib.genreOf(track) }) { _, p ->
                     Text(p.name, Modifier.fillMaxWidth().clickable {
                         env.act("Ajouté à « ${p.name} ».") { env.g.repo.addToPlaylist(p.id, track) }
                         onClose()
@@ -347,7 +339,7 @@ private fun PlaylistPicker(env: Env, lib: Library, track: Item, onClose: () -> U
             if (name.isNotBlank()) MainButton("Créer et ajouter") {
                 val wanted = name
                 env.act("Playlist créée, morceau ajouté.") {
-                    val id = env.g.repo.createPlaylist(wanted)
+                    val id = env.g.repo.createPlaylist(wanted, lib.genreOf(track))
                     env.g.repo.addToPlaylist(id, track)
                 }
                 onClose()
@@ -362,11 +354,12 @@ private fun PlaylistPicker(env: Env, lib: Library, track: Item, onClose: () -> U
 @Composable
 fun ArtistScreen(env: Env, lib: Library, play: PlayState, name: String) {
     var near by remember(name) { mutableStateOf<List<Neighbor>?>(null) }
+    var photo by remember(name) { mutableStateOf("") }
     var songs by remember(name) { mutableStateOf<List<Item>?>(null) }
     LaunchedEffect(name) {
         launch {
             near = withContext(Dispatchers.IO) {
-                try { env.g.deezer.find(name)?.let { env.g.deezer.related(it.id) } ?: emptyList() } catch (_: Exception) { emptyList() }
+                try { env.g.deezer.find(name)?.let { photo = it.picture; env.g.deezer.related(it.id) } ?: emptyList() } catch (_: Exception) { emptyList() }
             }
         }
         songs = withContext(Dispatchers.IO) {
@@ -375,10 +368,20 @@ fun ArtistScreen(env: Env, lib: Library, play: PlayState, name: String) {
     }
     val own = remember(lib, name) { lib.by(name) }
     val list = own + songs.orEmpty().filter { s -> own.none { it.key == s.key } }
-    Column(Modifier.fillMaxSize()) {
-        Header(env, name)
+    Box(Modifier.fillMaxSize()) {
+        // la photo de l'artiste, sinon la pochette d'un de ses morceaux
+        val video = own.map { env.g.repo.complete(it).video }.firstOrNull { it.isNotEmpty() } ?: ""
+        val home = lib.homeOf(name)
         Tracks(env, lib, play, list, top = {
+            Column {
+            Hero(listOf(photo).filter { it.isNotEmpty() } + covers(video), name, listOf(home, if (own.isEmpty()) "" else count(own.size)).filter { it.isNotEmpty() }.joinToString(", "))
             Column(Modifier.padding(horizontal = 14.dp)) {
+                if (lib.genres.isNotEmpty()) {
+                    Title("Son genre", small = true)
+                    Hint(if (home.isEmpty()) "Choisis où ton PC rangera ses morceaux." else "Ses prochains téléchargements iront dans $home.", Modifier.padding(top = 2.dp, bottom = 8.dp))
+                    GenrePick(lib, home.substringBefore('/')) { g -> env.act { env.g.repo.setHome(name, g) } }
+                    Spacer(Modifier.height(16.dp))
+                }
                 Title("Artistes proches", small = true)
                 when {
                     near == null -> Hint("Recherche…", Modifier.padding(vertical = 8.dp))
@@ -396,7 +399,9 @@ fun ArtistScreen(env: Env, lib: Library, play: PlayState, name: String) {
                 if (songs == null) Hint("Recherche…", Modifier.padding(vertical = 8.dp))
                 else if (list.isEmpty()) Hint("Rien trouvé. Vérifie le réseau.", Modifier.padding(vertical = 8.dp))
             }
-        })
+            }
+        }, extra = { WishTap(env, lib, it) })
+        BackOver(env)
     }
 }
 
@@ -412,30 +417,21 @@ private fun fans(n: Long) = when {
 fun PlayerScreen(env: Env, lib: Library, play: PlayState) {
     val item = play.current
     StayAwake(play.playing)
-    Column(Modifier.fillMaxSize()) {
-        Header(env, "Lecture") {
-            if (item != null) {
-                IconTap(Glyph.FULL, "Plein écran") { env.open(Screen.Full) }
-                PlainButton("Selecta", glyph = Glyph.FLAME) { env.open(Screen.Selecta) }
-            }
-        }
-        if (item == null) {
+    if (item == null) {
+        Column(Modifier.fillMaxSize()) {
+            Header(env, "Lecture")
             Hint("Rien ne joue. Choisis un morceau.", Modifier.padding(14.dp))
-            return@Column
         }
+        return
+    }
+    Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize()) {
             item {
+                Box(Modifier.clickable { env.open(Screen.Card(item)) }) {
+                    Hero(covers(env.g.repo.complete(item).video), item.title, if (play.loading) "Chargement…" else item.artist, 1f)
+                    Box(Modifier.align(Alignment.BottomEnd).padding(10.dp)) { FlameTap(lib.isLit(item), size = 56.dp) { env.flame(item) } }
+                }
                 Column(Modifier.padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Cover(env, item, Modifier.fillMaxWidth(0.72f).aspectRatio(1f).clickable { env.open(Screen.Card(item)) }, big = true, corner = 14.dp)
-                    Spacer(Modifier.height(14.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f).clickable { env.open(Screen.Card(item)) }) {
-                            Text(item.title, color = Bone, fontFamily = Anton, fontSize = 24.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(if (play.loading) "Chargement…" else item.artist, color = Muted, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        FlameTap(lib.isLit(item), size = 56.dp) { env.flame(item) }
-                    }
-                    Spacer(Modifier.height(8.dp))
                     WaveBar(env, play, item)
                     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                         IconTap(Glyph.PREVIOUS, "Morceau précédent", size = 56.dp, icon = 30.dp) { env.link.previous() }
@@ -462,6 +458,7 @@ fun PlayerScreen(env: Env, lib: Library, play: PlayState) {
                 }
             }
         }
+        BackOver(env) { PlainButton("Selecta", glyph = Glyph.FLAME) { env.open(Screen.Selecta) } }
     }
 }
 

@@ -32,12 +32,12 @@ class Drive(
         val out = ArrayList<CloudFile>()
         var page: String? = null
         do {
-            val query = mutableMapOf("spaces" to "appDataFolder", "pageSize" to "1000", "fields" to "nextPageToken,files(id,name)")
+            val query = mutableMapOf("spaces" to "appDataFolder", "pageSize" to "1000", "fields" to "nextPageToken,files(id,name,md5Checksum)")
             page?.let { query["pageToken"] = it }
             val reply = jsonObject(call(Request.Builder().url(address(base, *FILES, query = query))), "Google Drive")
             // sans `files`, on croirait le dossier vide
             val files = reply["files"] as? JsonArray ?: throw IOException("Réponse illisible de Google Drive.")
-            files.mapNotNullTo(out) { f -> CloudFile(f["id"].str() ?: return@mapNotNullTo null, f["name"].str() ?: return@mapNotNullTo null) }
+            files.mapNotNullTo(out) { f -> CloudFile(f["id"].str() ?: return@mapNotNullTo null, f["name"].str() ?: return@mapNotNullTo null, f["md5Checksum"].str().orEmpty()) }
             page = reply["nextPageToken"].str()?.ifEmpty { null }
         } while (page != null)
         return out

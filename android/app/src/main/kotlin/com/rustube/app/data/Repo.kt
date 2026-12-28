@@ -79,15 +79,22 @@ class Repo(private val db: Db, private val prefs: SharedPreferences, scope: Coro
     suspend fun unmarkHeard(key: String) = change { edits.unmarkHeard(it, key) }
 
     /** Crée une playlist et renvoie son identifiant. Lève `Refused` si le nom ne convient pas ou existe déjà. */
-    suspend fun createPlaylist(name: String): String {
+    suspend fun createPlaylist(name: String, dir: String = ""): String {
         var id = ""
-        change { known -> edits.createPlaylist(known, name).also { id = it.id } }
+        change { known -> edits.createPlaylist(known, name, dir).also { id = it.id } }
         return id
     }
 
     suspend fun addToPlaylist(id: String, item: Item) = change { edits.addToPlaylist(it, id, item) }
 
     suspend fun removeFromPlaylist(id: String, key: String) = change { edits.removeFromPlaylist(it, id, key) }
+
+    suspend fun setHome(artist: String, dir: String) = change { edits.setHome(it, artist, dir) }
+
+    /** Met un morceau dans la file de téléchargement du PC. Lève `Refused` sans identifiant YouTube. */
+    suspend fun wish(item: Item, dir: String) = change { edits.wish(it, item, dir) }
+
+    suspend fun unwish(key: String) = change { edits.unwish(it, key) }
 
     /** Enregistre ce que la synchronisation a appris : une ligne n'entre que si elle l'emporte encore. */
     suspend fun absorb(news: List<Rec>) {

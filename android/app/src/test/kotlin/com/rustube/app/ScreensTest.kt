@@ -48,8 +48,41 @@ class ScreensTest {
         for ((a, t) in l) add(Merge.put(null, Kinds.TRACK, Keys.trackKey(a, t), Fields.of("artist" to a, "title" to t, "video" to "dQw4w9WgXcQ", "duration" to 222), now++, "a"))
         add(e.toggleFlame(known, Item("Vinka", "Pathetik")))
         for (n in listOf("Dub", "Tribe", "Pour la route", "Matin calme")) add(e.createPlaylist(known, n))
+        for (g in listOf("bass house", "Dub-HipHop-Triphop", "Tribe")) add(Merge.put(null, Kinds.GENRE, g.lowercase(), Fields.of("name" to g), now++, "a"))
+        for ((a, g) in listOf("Vinka" to "Tribe", "Kiretek" to "Tribe", "Panda Dub" to "Dub-HipHop-Triphop", "O.B.F" to "Dub-HipHop-Triphop")) add(e.setHome(known, a, g))
+        add(e.wish(known, Item("Habstrakt", "Chicken Soup", "dQw4w9WgXcQ"), "bass house"))
         add(e.addToPlaylist(known, "dub", Item("Panda Dub", "Antilope")))
         return Library(known)
+    }
+
+    /** Ce qu'un PC envoie : une onde et des parties par morceau. */
+    private fun drawings(g: Graph, lib: Library) {
+        val letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+        val text = (lib.all + lib.wishes).joinToString("\n") { t ->
+            val r = java.util.Random(t.key.hashCode().toLong())
+            val wave = (0 until 200).joinToString("") { i ->
+                val full = i in 50..95 || i in 125..180
+                val v = (if (full) 44 else 14) + r.nextInt(18)
+                "${letters[v]}${letters[if (full) v * 5 / 10 else v / 6]}${letters[v * 8 / 10]}"
+            }
+            "${t.key}\t$wave\t174.0|I0 D250 N480 U580 D625 O905"
+        }
+        kotlinx.coroutines.runBlocking { g.waves.receive("ondes-${"a".repeat(16)}.txt", text) }
+    }
+
+    @Test
+    @Config(qualifiers = "w852dp-h393dp-land-xhdpi")
+    fun `selecta lying down`() {
+        val context = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val lib = library()
+        val g = context.graph
+        val env = Env(g, PlayerLink(context, g.locator), mutableStateListOf(Screen.Shelf, Screen.Selecta), MainScope(), ShelfMemory(), {}, {}, {})
+        drawings(g, lib)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { RustubeTheme { SelectaScreen(env, lib, PlayState(lib.all, 0, playing = false)) } }
+        repeat(3) { rule.mainClock.advanceTimeBy(500); Thread.sleep(200) }
+        val out = File("build/ecrans").apply { mkdirs() }
+        rule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 90, File(out, "selecta-couche.png").outputStream())
     }
 
     @Test
@@ -58,7 +91,7 @@ class ScreensTest {
         val lib = library()
         val g = context.graph
         val link = PlayerLink(context, g.locator)
-        val env = Env(g, link, mutableStateListOf(Screen.Shelf), MainScope(), SearchMemory(), ShelfMemory(), {}, {}, {})
+        val env = Env(g, link, mutableStateListOf(Screen.Shelf), MainScope(), ShelfMemory(), {}, {}, {})
         val play = PlayState(lib.all, 0, playing = false)
         var shown by mutableStateOf<@Composable () -> Unit>({})
         rule.setContent { RustubeTheme { Column(Modifier.fillMaxSize().background(Crypt)) { shown() } } }
@@ -74,19 +107,20 @@ class ScreensTest {
             val out = File("build/ecrans").apply { mkdirs() }
             rule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 90, File(out, "$name.png").outputStream())
         }
+        drawings(g, lib)
         rule.mainClock.autoAdvance = false
         shot("accueil") { HomeScreen(env, lib, play) }
         shot("biblio") { ShelfScreen(env, lib, play) }
         shot("artistes") { env.shelf.view = 1; ShelfScreen(env, lib, play) }
         shot("playlists") { PlaylistsScreen(env, lib) }
         env.stack.add(Screen.Player)
-        shot("fiche") { CardScreen(env, lib, play, lib.all[1]) }
+        shot("fiche") { CardScreen(env, lib, play, lib.wishes[0]) }
+        shot("artiste") { ArtistScreen(env, lib, play, "Vinka") }
+        shot("attente") { WaitingScreen(env, lib, play) }
+        shot("genre") { PlaylistScreen(env, lib, play, "dub") }
         shot("lecture", tabs = false) { PlayerScreen(env, lib, play) }
         shot("selecta", tabs = false) { SelectaScreen(env, lib, play) }
-        val wave = ByteArray(800) { i -> (if (i % 2 == 0) 90 + (i * 7 % 150) else i * 5 % 120).toByte() }
-        shot("plein", tabs = false) { FullScreen(env, lib, play) }
-        shot("onde", tabs = false) { Column { Wave(wave, 0.4f, Modifier.fillMaxWidth().height(72.dp)) } }
-        val all = listOf("accueil", "biblio", "artistes", "playlists", "fiche", "lecture", "selecta", "plein", "onde").map { android.graphics.BitmapFactory.decodeFile("build/ecrans/$it.png") }
+        val all = listOf("accueil", "biblio", "artistes", "playlists", "fiche", "lecture", "selecta", "artiste", "attente", "genre").map { android.graphics.BitmapFactory.decodeFile("build/ecrans/$it.png") }
         val (w, h) = all[0].width / 2 to all[0].height / 2
         val sheet = Bitmap.createBitmap(w * 5 + 40, h * 2 + 10, Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(sheet)

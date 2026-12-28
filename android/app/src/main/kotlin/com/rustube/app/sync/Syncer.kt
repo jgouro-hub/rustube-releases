@@ -14,7 +14,9 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.rustube.app.data.Repo
 import com.rustube.app.graph
+import com.rustube.app.play.Waves
 import com.rustube.core.CloudDenied
+import com.rustube.core.CloudFile
 import com.rustube.core.SyncEngine
 import com.rustube.core.SyncState
 import com.rustube.net.Drive
@@ -48,6 +50,7 @@ class Syncer(
     private val context: Context,
     private val repo: Repo,
     private val auth: Auth,
+    private val waves: Waves,
     http: OkHttpClient,
     private val prefs: SharedPreferences,
     private val scope: CoroutineScope,
@@ -77,6 +80,7 @@ class Syncer(
                 val now = System.currentTimeMillis()
                 prefs.edit().putString("sync.file", out.state.fileId).putString("sync.sent", out.state.sent).putLong("sync.last", now).apply()
                 state.value = SyncStatus(last = now)
+                drawings(out.waves)
                 SyncResult.OK
             } catch (e: CloudDenied) {
                 state.value = state.value.copy(running = false, denied = true, error = e.message ?: "Connexion à Google nécessaire.")
@@ -89,6 +93,17 @@ class Syncer(
                 SyncResult.RETRY
             }
             result
+        }
+    }
+
+    /** Les ondes calculées par les PC, seulement si elles ont changé. Un échec ici ne gêne pas le reste. */
+    private suspend fun drawings(files: List<CloudFile>) {
+        for (f in files) {
+            if (f.print.isEmpty() || prefs.getString("ondes.${f.name}", "") == f.print) continue
+            try {
+                waves.receive(f.name, withContext(Dispatchers.IO) { drive.read(f.id) })
+                prefs.edit().putString("ondes.${f.name}", f.print).apply()
+            } catch (_: IOException) { } catch (_: CloudDenied) { }
         }
     }
 

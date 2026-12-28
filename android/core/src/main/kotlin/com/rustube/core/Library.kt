@@ -13,6 +13,14 @@ object Kinds {
     const val PLAYLIST = "playlist"
     const val HEARD = "heard"
     const val TRACK = "track"
+    /** Le genre d'un artiste : le dossier du PC où vont ses morceaux. */
+    const val HOME = "home"
+    /** Un genre : un dossier de premier niveau de la bibliothèque du PC. */
+    const val GENRE = "genre"
+    /** Un morceau rangé ailleurs que dans le genre de son artiste. */
+    const val PLACE = "place"
+    /** Un morceau que le PC doit télécharger. */
+    const val WISH = "wish"
 }
 
 /** Un morceau tel que l'appli le montre : d'où qu'il vienne (recherche, flamme, playlist, téléchargé sur le PC). */
@@ -47,6 +55,12 @@ class Library(known: Map<RecKey, Rec>) {
     val playlists: List<Playlist>
     /** Les morceaux téléchargés sur un autre appareil, le plus récent d'abord. */
     val tracks: List<Item>
+    /** Les genres (dossiers de premier niveau du PC), par nom. */
+    val genres: List<String>
+    /** Ce que le PC doit télécharger, le plus récent d'abord. */
+    val wishes: List<Item>
+    private val homes = HashMap<String, String>()
+    private val places = HashMap<String, String>()
     private val videos = HashMap<String, String>()
 
     init {
@@ -55,6 +69,8 @@ class Library(known: Map<RecKey, Rec>) {
         val p = ArrayList<Playlist>()
         val t = ArrayList<Item>()
         val on = HashSet<String>()
+        val g = ArrayList<String>()
+        val w = ArrayList<Item>()
         for (r in known.values) {
             if (r.gone) continue
             when (r.k) {
@@ -66,6 +82,13 @@ class Library(known: Map<RecKey, Rec>) {
                     }
                 }
                 Kinds.HEARD -> h.add(r.id)
+                Kinds.HOME -> if (r.text("dir").isNotEmpty()) homes[r.id] = r.text("dir")
+                Kinds.PLACE -> if (r.text("dir").isNotEmpty()) places[r.id] = r.text("dir")
+                Kinds.GENRE -> if (r.text("name").isNotEmpty()) g.add(r.text("name"))
+                Kinds.WISH -> {
+                    note(r.id, r.text("video"))
+                    w.add(Item(r.text("artist"), r.text("title"), r.text("video"), r.text("duration"), r.t))
+                }
                 Kinds.TRACK -> {
                     note(r.id, r.text("video"))
                     t.add(Item(r.text("artist"), r.text("title"), r.text("video"), Durations.show(number(r.d["duration"])), r.t))
@@ -83,7 +106,24 @@ class Library(known: Map<RecKey, Rec>) {
         heard = h
         playlists = p.sortedWith(compareBy<Playlist> { it.name.lowercase() }.thenBy { it.id })
         tracks = t.sortedWith(compareByDescending<Item> { it.at }.thenBy { it.key })
+        genres = g.sortedBy { it.lowercase() }
+        wishes = w.sortedWith(compareByDescending<Item> { it.at }.thenBy { it.key })
     }
+
+    private val had: Set<String> = tracks.mapTo(HashSet()) { it.key }
+    private val wished: Set<String> = wishes.mapTo(HashSet()) { it.key }
+
+    /** Déjà sur le PC. */
+    fun isHad(item: Item): Boolean = item.key in had
+
+    /** Le PC doit le télécharger. */
+    fun isWished(item: Item): Boolean = item.key in wished
+
+    /** Le dossier d'un artiste sur le PC (« Tribe », ou « Dub/Vinyles ») ; vide s'il n'en a pas. */
+    fun homeOf(artist: String): String = Keys.splitArtists(artist).firstNotNullOfOrNull { homes[Keys.norm(it)] } ?: ""
+
+    /** Le genre d'un morceau : là où il est rangé, sinon celui de son artiste ; vide s'il est inconnu. */
+    fun genreOf(item: Item): String = (places[item.key] ?: homeOf(item.artist)).substringBefore('/')
 
     /** Toute la bibliothèque, une fois chaque morceau, par titre. */
     val all: List<Item> by lazy {
@@ -164,18 +204,18 @@ class Edits(private val me: String, private val now: () -> Long = System::curren
         return Merge.remove(old, now(), me)
     }
 
-    /** Crée une playlist à la racine de la bibliothèque. */
-    fun createPlaylist(known: Map<RecKey, Rec>, name: String): Rec {
+    /** Crée une playlist dans un genre, ou à la racine de la bibliothèque si `dir` est vide. */
+    fun createPlaylist(known: Map<RecKey, Rec>, name: String, dir: String = ""): Rec {
         val clean = name.trim().replace(Regex("\\s+"), " ")
         if (clean.isEmpty()) throw Refused("Donne un nom à la playlist.")
         // sur le PC, une playlist est un dossier : son nom doit pouvoir en être un (`library::safe_name`)
         if (clean.any { it in "/\\:*?\"<>|" || Character.isISOControl(it) } || clean.startsWith(".") || clean.endsWith(".") || clean.length > 80) {
             throw Refused("Ce nom ne convient pas : évite / \\ : * ? \" < > | et les points au début ou à la fin.")
         }
-        val id = Keys.playlistId("", clean)
+        val id = Keys.playlistId(dir, clean)
         val old = known[RecKey(Kinds.PLAYLIST, id)]
         if (old != null && !old.gone) throw Refused("Une playlist porte déjà ce nom.")
-        return Merge.put(old, Kinds.PLAYLIST, id, Fields.of("name" to clean, "dir" to "", "tracks" to JsonArray(emptyList())), now(), me)
+        return Merge.put(old, Kinds.PLAYLIST, id, Fields.of("name" to clean, "dir" to dir, "tracks" to JsonArray(emptyList())), now(), me)
     }
 
     /** Ajoute un morceau à la fin d'une playlist ; `null` s'il y est déjà. */
@@ -195,6 +235,27 @@ class Edits(private val me: String, private val now: () -> Long = System::curren
         if (kept.size == tracks.size) return null
         return Merge.put(old, Kinds.PLAYLIST, id, Fields.of("tracks" to JsonArray(kept)), now(), me)
     }
+
+    /** Choisit le genre d'un artiste ; `null` si c'est déjà le sien. */
+    fun setHome(known: Map<RecKey, Rec>, artist: String, dir: String): Rec? {
+        val id = Keys.norm(artist)
+        val old = known[RecKey(Kinds.HOME, id)]
+        if (id.isEmpty() || dir.isEmpty() || old != null && !old.gone && old.text("dir") == dir) return null
+        return Merge.put(old, Kinds.HOME, id, Fields.of("name" to artist, "dir" to dir), now(), me)
+    }
+
+    /** Demande un morceau au PC. `dir` : son genre ; vide, le PC suit celui de l'artiste. `null` s'il est déjà demandé là. */
+    fun wish(known: Map<RecKey, Rec>, item: Item, dir: String): Rec? {
+        if (!VIDEO.matches(item.video)) throw Refused("Ce morceau est introuvable sur YouTube Music.")
+        val old = known[RecKey(Kinds.WISH, item.key)]
+        if (old != null && !old.gone && old.text("dir") == dir) return null
+        return Merge.put(old, Kinds.WISH, item.key, Fields.of("artist" to item.artist, "title" to item.title, "video" to item.video, "duration" to item.duration, "dir" to dir), now(), me)
+    }
+
+    fun unwish(known: Map<RecKey, Rec>, key: String): Rec? =
+        known[RecKey(Kinds.WISH, key)]?.takeIf { !it.gone }?.let { Merge.remove(it, now(), me) }
+
+    private val VIDEO = Regex("[A-Za-z0-9_-]{11}")
 
     private fun keyOf(e: JsonElement): String? {
         val o = e as? JsonObject ?: return null

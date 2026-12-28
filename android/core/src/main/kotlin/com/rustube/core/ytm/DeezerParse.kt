@@ -10,7 +10,7 @@ object DeezerParse {
             name = a["name"].str() ?: return@mapNotNull null,
             id = a["id"].num() ?: return@mapNotNull null,
             fans = a["nb_fan"].num() ?: 0,
-            picture = a["picture_medium"].str().orEmpty(),
+            picture = (a["picture_xl"].str() ?: a["picture_medium"].str()).orEmpty(),
         )
     }
 }

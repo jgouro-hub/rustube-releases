@@ -164,6 +164,8 @@ data class SyncOutcome(
     val read: Int,
     val skipped: Int,
     val uploaded: Boolean,
+    /** Les fichiers d'ondes préparés par les PC ; vide sans relecture. */
+    val waves: List<CloudFile> = emptyList(),
 )
 
 /**
@@ -180,8 +182,11 @@ class SyncEngine(private val cloud: CloudFiles, private val device: String) {
         var read = 0
         var skipped = 0
         var fileId = state.fileId
+        var waves = emptyList<CloudFile>()
         if (pull || fileId.isEmpty()) {
-            val files = cloud.list().filter { SyncFile.device(it.name) != null }
+            val everything = cloud.list()
+            waves = everything.filter { WaveFile.ours(it.name) }
+            val files = everything.filter { SyncFile.device(it.name) != null }
             val mine = files.filter { it.name == SyncFile.name(device) }.sortedBy { it.id }
             // le fichier déjà connu reste le nôtre ; sinon le premier de ce nom
             fileId = mine.firstOrNull { it.id == fileId }?.id ?: mine.firstOrNull()?.id ?: ""
@@ -212,7 +217,7 @@ class SyncEngine(private val cloud: CloudFiles, private val device: String) {
             }
             uploaded = true
         }
-        return SyncOutcome(news, SyncState(fileId, print), read, skipped, uploaded)
+        return SyncOutcome(news, SyncState(fileId, print), read, skipped, uploaded, waves)
     }
 
     companion object {

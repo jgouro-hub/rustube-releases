@@ -22,4 +22,25 @@ class ShelfTest {
         assertEquals(listOf("O.B.F" to 1, "Panda Dub" to 1, "Vinka" to 3), lib.artists.map { it.name to it.tracks.size })
         assertEquals(3, lib.by("vinka").size)
     }
+
+    @Test
+    fun `chaque artiste a son genre et le PC recoit les demandes`() {
+        var known: Map<RecKey, Rec> = emptyMap()
+        fun add(r: Rec?) { if (r != null) known = known + (r.key to r) }
+        val e = Edits("b".repeat(16)) { 10 }
+        for (g in listOf("Tribe", "bass house")) add(Merge.put(null, Kinds.GENRE, g.lowercase(), Fields.of("name" to g), 1, "a"))
+        add(e.setHome(known, "FKY", "Tribe"))
+        assertEquals(null, e.setHome(known, "FKY", "Tribe"))
+        add(Merge.put(null, Kinds.PLACE, Keys.trackKey("FKY", "Ailleurs"), Fields.of("dir" to "bass house/x"), 1, "a"))
+        val it = Item("FKY, Vinka", "Zone", "dQw4w9WgXcQ")
+        add(e.wish(known, it, ""))
+        assertEquals(null, e.wish(known, it, ""))
+        val l = Library(known)
+        assertEquals(listOf("bass house", "Tribe"), l.genres)
+        assertEquals(listOf("Tribe", "bass house", ""), listOf(l.genreOf(it), l.genreOf(Item("FKY", "Ailleurs")), l.genreOf(Item("Habstrakt", "x"))))
+        assertEquals(true to false, l.isWished(it) to l.isHad(it))
+        add(e.unwish(known, it.key))
+        assertEquals(0, Library(known).wishes.size)
+        assertEquals("tribe/dub", e.createPlaylist(known, "Dub", "Tribe").id)
+    }
 }

@@ -66,6 +66,9 @@ object Media {
     /** La pochette d'une vidéo. */
     fun cover(video: String): String = "https://i.ytimg.com/vi/$video/hqdefault.jpg"
 
+    /** La même en pleine largeur ; toutes les vidéos ne l'ont pas. */
+    fun wide(video: String): String = "https://i.ytimg.com/vi/$video/maxresdefault.jpg"
+
     /** La même, en petit, pour les listes. */
     fun thumb(video: String): String = "https://i.ytimg.com/vi/$video/mqdefault.jpg"
 }

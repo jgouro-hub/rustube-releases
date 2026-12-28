@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -64,26 +66,17 @@ import kotlinx.coroutines.withContext
 /** Les écrans. */
 sealed interface Screen {
     data object Home : Screen
-    data object Search : Screen
     data object Bangerz : Screen
     data object Shelf : Screen
     data object Selecta : Screen
-    data object Full : Screen
     data object Playlists : Screen
     data class PlaylistPage(val id: String) : Screen
     data class Card(val item: Item) : Screen
     data class Artist(val name: String) : Screen
     data object Player : Screen
     data object Account : Screen
-}
-
-/** Ce que la recherche garde quand on la quitte pour une fiche et qu'on y revient. */
-class SearchMemory {
-    var query by mutableStateOf("")
-    var asked by mutableStateOf("")
-    var hits by mutableStateOf(emptyList<Item>())
-    var busy by mutableStateOf(false)
-    var note by mutableStateOf("")
+    /** La file de téléchargement du PC. */
+    data object Waiting : Screen
 }
 
 /** Ce dont tous les écrans ont besoin. */
@@ -92,7 +85,6 @@ class Env(
     val link: PlayerLink,
     val stack: SnapshotStateList<Screen>,
     val scope: CoroutineScope,
-    val search: SearchMemory,
     val shelf: ShelfMemory,
     private val say: (String) -> Unit,
     /** Lance la connexion à Google. */
@@ -167,7 +159,6 @@ class MainActivity : ComponentActivity() {
 private fun Root(g: Graph, link: PlayerLink) {
     val stack = remember { mutableStateListOf<Screen>(Screen.Home) }
     val scope = rememberCoroutineScope()
-    val search = remember { SearchMemory() }
     val shelf = remember { ShelfMemory() }
     var note by remember { mutableStateOf("") }
     var noteId by remember { mutableStateOf(0) }
@@ -201,7 +192,7 @@ private fun Root(g: Graph, link: PlayerLink) {
             notify.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
-    val env = remember { Env(g, link, stack, scope, search, shelf, { note = it; noteId++ }, connect, beforePlay) }
+    val env = remember { Env(g, link, stack, scope, shelf, { note = it; noteId++ }, connect, beforePlay) }
 
     LaunchedEffect(noteId) {
         if (note.isNotEmpty()) {
@@ -216,14 +207,18 @@ private fun Root(g: Graph, link: PlayerLink) {
     val error by PlayNotes.error.collectAsStateWithLifecycle()
     val screen = stack.lastOrNull() ?: Screen.Home
 
-    Column(Modifier.fillMaxSize().background(Crypt).windowInsetsPadding(WindowInsets.safeDrawing)) {
+    // l'onde du morceau qui joue, puis celles des deux suivants
+    LaunchedEffect(play.queue, play.index, play.playing) { if (play.playing) g.waves.play(play.queue.drop(play.index).take(3)) }
+
+    // ces pages commencent par une image qui monte jusqu'en haut de l'écran
+    val tall = screen is Screen.Card || screen is Screen.Artist || screen is Screen.PlaylistPage || screen == Screen.Player && play.current != null
+    val around = if (tall) WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom) else WindowInsets.safeDrawing
+    Column(Modifier.fillMaxSize().background(Crypt).windowInsetsPadding(around)) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (screen) {
                 Screen.Home -> HomeScreen(env, lib, play)
-                Screen.Search -> SearchScreen(env, lib, play)
                 Screen.Bangerz -> BangerzScreen(env, lib, play)
                 Screen.Shelf -> ShelfScreen(env, lib, play)
-                Screen.Full -> FullScreen(env, lib, play)
                 Screen.Selecta -> SelectaScreen(env, lib, play)
                 Screen.Playlists -> PlaylistsScreen(env, lib)
                 is Screen.PlaylistPage -> PlaylistScreen(env, lib, play, screen.id)
@@ -231,11 +226,12 @@ private fun Root(g: Graph, link: PlayerLink) {
                 is Screen.Artist -> ArtistScreen(env, lib, play, screen.name)
                 Screen.Player -> PlayerScreen(env, lib, play)
                 Screen.Account -> AccountScreen(env)
+                Screen.Waiting -> WaitingScreen(env, lib, play)
             }
         }
         if (error.isNotEmpty()) Banner(error, strong = true) { PlayNotes.error.value = "" }
         if (note.isNotEmpty()) Banner(note, strong = false) { note = "" }
-        val whole = screen == Screen.Player || screen == Screen.Selecta || screen == Screen.Full
+        val whole = screen == Screen.Player || screen == Screen.Selecta
         if (!whole && play.current != null) MiniPlayer(env, lib, play)
         if (!whole) Tabs(env)
     }
@@ -280,7 +276,6 @@ fun Tabs(env: Env) {
         val root = env.stack.firstOrNull() ?: Screen.Home
         for ((tab, glyph, name) in listOf(
             Triple(Screen.Home, Glyph.HOME, "Accueil"),
-            Triple(Screen.Search, Glyph.SEARCH, "Chercher"),
             Triple(Screen.Shelf, Glyph.SHELF, "Biblio"),
             Triple(Screen.Playlists, Glyph.LIST, "Playlists"),
         )) {

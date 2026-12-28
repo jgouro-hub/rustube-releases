@@ -1,5 +1,6 @@
 package com.rustube.app.ui
 
+import android.app.Activity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -7,12 +8,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,35 +40,44 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.rustube.app.play.PlayState
 import com.rustube.core.Item
 import com.rustube.core.Library
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /**
- * Le mode Selecta : un morceau à la fois, en grand. On écoute, on flamme, on range dans une playlist d'un appui, on passe
- * au suivant. La file se prolonge toute seule avec ce qui ressemble.
+ * Le mode Selecta, en plein écran : un morceau à la fois. On écoute, on touche la flamme pour en faire un banger, on range
+ * dans une playlist d'un appui, on passe au suivant. L'écran reste allumé et les boutons ne s'effacent jamais.
+ * La file se prolonge toute seule avec ce qui ressemble.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SelectaScreen(env: Env, lib: Library, play: PlayState) {
     val item = play.current
-    StayAwake(play.playing)
+    StayAwake(true)
+    HideBars()
     if (item == null) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().background(Color.Black)) {
             Header(env, "Selecta")
             Hint("Lance un morceau, puis reviens ici pour trier à la chaîne.", Modifier.padding(14.dp))
         }
         return
     }
     val lit = lib.isLit(item)
+    val genre = lib.genreOf(item)
+    val outline = outline(env, item)
     var creating by remember { mutableStateOf(false) }
     val full = env.g.repo.complete(item)
 
@@ -74,64 +87,107 @@ fun SelectaScreen(env: Env, lib: Library, play: PlayState) {
         env.link.next()
     }
 
-    Column(Modifier.fillMaxSize()) {
+    val head: @Composable () -> Unit = {
         Header(env, "Selecta") {
             val left = play.queue.size - play.index - 1
             Hint(if (left > 0) "encore $left" else "la suite arrive", Modifier.padding(end = 8.dp))
+            WishTap(env, lib, item)
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Swipe(env, item, onLeft = { pass(item) }, onRight = {
-                if (!lib.isLit(item)) env.flame(item)
-                pass(item)
-            })
-            Spacer(Modifier.height(12.dp))
-            Text(item.title.ifEmpty { "Sans titre" }, Modifier.fillMaxWidth().clickable { env.open(Screen.Card(item)) }, color = Bone, fontFamily = Anton, fontSize = 24.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(if (play.loading) "Chargement…" else item.artist, Modifier.fillMaxWidth(), color = Muted, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(10.dp))
-            WaveBar(env, play, item, 64.dp)
-            Spacer(Modifier.height(12.dp))
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // les playlists qui servent en ce moment d'abord ; l'ordre ne bouge pas sous le doigt
-                val order = remember { lib.playlists.sortedByDescending { it.at }.map { it.id } }
-                val lists = lib.playlists.sortedBy { p -> order.indexOf(p.id).let { if (it < 0) -1 else it } }
-                for (p in lists) {
-                    val inside = p.tracks.any { it.key == item.key }
-                    Chip(p.name, inside) {
-                        if (inside) env.act("Retiré de « ${p.name} ».") { env.g.repo.removeFromPlaylist(p.id, item.key) }
-                        else env.act("Ajouté à « ${p.name} ».") { env.g.repo.addToPlaylist(p.id, full) }
-                    }
+    }
+    val cover: @Composable (Modifier) -> Unit = { m ->
+        Swipe(env, item, m, onLeft = { pass(item) }, onRight = {
+            if (!lib.isLit(item)) env.flame(item)
+            pass(item)
+        })
+    }
+    val words: @Composable (Boolean) -> Unit = { low ->
+        Text(item.title.ifEmpty { "Sans titre" }, Modifier.fillMaxWidth().clickable { env.open(Screen.Card(item)) }, color = Bone, fontFamily = Sora, fontSize = 21.sp, lineHeight = 27.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(if (play.loading) "Chargement…" else item.artist, Modifier.fillMaxWidth(), color = Muted, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(if (low) 4.dp else 10.dp))
+        WaveBar(env, play, item, if (low) 40.dp else 64.dp)
+        Spacer(Modifier.height(if (low) 6.dp else 12.dp))
+    }
+    // celles de son genre d'abord, puis les playlists qui servent en ce moment d'abord ; l'ordre ne bouge pas sous le doigt
+    val order = remember { lib.playlists.sortedByDescending { it.at }.map { it.id } }
+    val chips: @Composable (Modifier) -> Unit = { m ->
+        FlowRow(m.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (p in lib.playlists.sortedWith(compareBy({ genre.isEmpty() || it.dir.substringBefore('/') != genre }, { order.indexOf(it.id) }))) {
+                val inside = p.tracks.any { it.key == item.key }
+                Chip(p.name, inside) {
+                    if (inside) env.act("Retiré de « ${p.name} ».") { env.g.repo.removeFromPlaylist(p.id, item.key) }
+                    else env.act("Ajouté à « ${p.name} ».") { env.g.repo.addToPlaylist(p.id, full) }
                 }
-                Chip("+ Playlist", false) { creating = true }
             }
-            Spacer(Modifier.height(12.dp))
+            Chip("+ Playlist", false) { creating = true }
         }
-        Row(Modifier.fillMaxWidth().background(Field).padding(horizontal = 12.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            IconTap(Glyph.PREVIOUS, "Morceau précédent", Muted, size = 48.dp) { env.link.previous() }
+    }
+    val buttons: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            IconTap(Glyph.PREVIOUS, "Morceau précédent", Bone, size = 48.dp, icon = 30.dp) { env.link.previous() }
             IconTap(if (play.playing) Glyph.PAUSE else Glyph.PLAY, if (play.playing) "Pause" else "Lecture", Bone, Slab, size = 56.dp, icon = 28.dp) { env.link.toggle() }
             IconTap(if (lit) Glyph.FLAME else Glyph.FLAME_OFF, if (lit) "Retirer des bangers" else "Ajouter aux bangers", if (lit) OnFlame else Flame, if (lit) Flame else Slab, size = 76.dp, icon = 42.dp) { env.flame(item) }
-            IconTap(Glyph.AHEAD, "Avancer de 30 secondes", Bone, Slab, size = 56.dp, icon = 28.dp) {
+            IconTap(Glyph.AHEAD, if (outline?.nextDrop(0f) != null) "Aller au prochain drop" else "Avancer de 30 secondes", Bone, Slab, size = 56.dp, icon = 28.dp) {
                 val (pos, total) = env.link.progress()
-                if (total > 0) env.link.seek((pos + 30_000).coerceAtMost(total - 1_000).coerceAtLeast(0))
+                val drop = if (total > 0) outline?.nextDrop(pos.toFloat() / total) else null
+                if (drop != null) env.link.seek((drop.from * total).toLong())
+                else if (total > 0) env.link.seek((pos + 30_000).coerceAtMost(total - 1_000).coerceAtLeast(0))
             }
             IconTap(Glyph.NEXT, "Passer au suivant", Bone, size = 48.dp, icon = 30.dp) { pass(item) }
         }
     }
-    if (creating) NameDialog("Nouvelle playlist", "Créer et ajouter", onClose = { creating = false }) { name ->
-        env.act("Playlist créée, morceau ajouté.") { env.g.repo.addToPlaylist(env.g.repo.createPlaylist(name), full) }
+
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
+        if (maxWidth > maxHeight) {
+            Row(Modifier.fillMaxSize()) {
+                cover(Modifier.fillMaxHeight().weight(0.8f).padding(16.dp))
+                Column(Modifier.weight(1f).fillMaxHeight().padding(end = 16.dp)) {
+                    head()
+                    words(true)
+                    chips(Modifier.weight(1f))
+                    buttons()
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                head()
+                // la pochette prend la place qui reste : tout le reste tient toujours à l'écran
+                cover(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp))
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
+                    words(false)
+                    chips(Modifier.heightIn(max = 116.dp))
+                    buttons()
+                }
+            }
+        }
+    }
+    if (creating) NameDialog(lib, "Créer et ajouter", genre, onClose = { creating = false }) { name, dir ->
+        env.act("Playlist créée, morceau ajouté.") { env.g.repo.addToPlaylist(env.g.repo.createPlaylist(name, dir), full) }
         creating = false
     }
 }
 
-/** La pochette, qu'on jette : à gauche on passe, à droite on flamme et on passe. */
+/** Cache l'heure et la barre du bas du téléphone ; un glissement depuis le bord les montre un instant. */
 @Composable
-private fun Swipe(env: Env, item: Item, onLeft: () -> Unit, onRight: () -> Unit) {
+private fun HideBars() {
+    val window = (LocalContext.current as? Activity)?.window ?: return
+    DisposableEffect(Unit) {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        bars.hide(WindowInsetsCompat.Type.systemBars())
+        onDispose { bars.show(WindowInsetsCompat.Type.systemBars()) }
+    }
+}
+
+/** La pochette, qu'on jette : à gauche on passe, à droite il devient un banger et on passe. */
+@Composable
+private fun Swipe(env: Env, item: Item, modifier: Modifier, onLeft: () -> Unit, onRight: () -> Unit) {
     val scope = rememberCoroutineScope()
     val x = remember(item.key) { Animatable(0f) }
     val left by rememberUpdatedState(onLeft)
     val right by rememberUpdatedState(onRight)
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    Box(modifier, contentAlignment = Alignment.Center) {
         Box(
-            Modifier.widthIn(max = 300.dp).fillMaxWidth(0.8f).aspectRatio(1f)
+            Modifier.aspectRatio(1f)
                 .offset { IntOffset(x.value.roundToInt(), 0) }.rotate(x.value / 60f)
                 .pointerInput(item.key) {
                     detectHorizontalDragGestures(

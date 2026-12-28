@@ -1,0 +1,26 @@
+[package]
+name = "rustube-moteur"
+version = "1.0.0"
+edition = "2021"
+description = "L'onde et les sections d'un morceau : le même calcul sur le PC et sur le téléphone"
+
+[lib]
+crate-type = ["lib", "cdylib"]
+
+[features]
+# le pont Kotlin ailleurs que sur Android, pour le tester
+jni = ["dep:jni-sys"]
+
+[dependencies]
+jni-sys = { version = "0.3", optional = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni-sys = "0.3"
+
+
+[workspace]
+
+[profile.release]
+lto = true
+strip = true
+panic = "abort"

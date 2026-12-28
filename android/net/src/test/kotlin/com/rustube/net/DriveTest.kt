@@ -35,7 +35,7 @@ class DriveTest : WebTest() {
         assertEquals("/drive/v3/files", first.url.encodedPath)
         assertEquals("appDataFolder", first.url.queryParameter("spaces"))
         assertEquals("1000", first.url.queryParameter("pageSize"))
-        assertEquals("nextPageToken,files(id,name)", first.url.queryParameter("fields"))
+        assertEquals("nextPageToken,files(id,name,md5Checksum)", first.url.queryParameter("fields"))
         assertNull(first.url.queryParameter("pageToken"))
         assertEquals("a+b/c=&d", server.takeRequest().url.queryParameter("pageToken"))
     }
