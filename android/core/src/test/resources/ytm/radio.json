@@ -1,0 +1,2581 @@
+{
+ "contents": {
+  "singleColumnMusicWatchNextResultsRenderer": {
+   "tabbedRenderer": {
+    "watchNextTabbedResultsRenderer": {
+     "tabs": [
+      {
+       "tabRenderer": {
+        "title": "À suivre",
+        "content": {
+         "musicQueueRenderer": {
+          "content": {
+           "playlistPanelRenderer": {
+            "contents": [
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "One More Time (Radio Edit)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Daft Punk"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "One More Time"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2000"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "5:21"
+                 }
+                ]
+               },
+               "selected": true,
+               "videoId": "wU26xVT_vBU",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Daft Punk"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Around the World (Radio Edit)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Daft Punk"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Around the World"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "1997"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "4:02"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "ARfJ55bUAw0",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Daft Punk"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Music Sounds Better With You (Radio Edit)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Stardust"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Music Sounds Better With You"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "1998"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "4:21"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "hRvrj_diWYQ",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Stardust"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Lady (Hear Me Tonight)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Modjo"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Modjo"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2001"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "5:08"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "35LrV-V-ORY",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Modjo"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Day 'N' Nite (Radio Edit)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Kid Cudi vs. Crookers"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Le Son Dancefloor 2009"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2009"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "2:43"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "TSIHa_MHOYI",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Kid Cudi vs. Crookers"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Call on Me (Radio Mix)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Eric Prydz"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Call on Me (Radio Mix)"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2004"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "2:52"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "lw3iCVeTe30",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Eric Prydz"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Walking On A Dream"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Empire Of The Sun"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Walking On A Dream (10th Anniversary Edition)"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2008"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:19"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "rXsQmkz1T7A",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Empire Of The Sun"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Sexy Bitch (avec Akon)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "David Guetta"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "One More Love"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2010"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:16"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "mtzPVYyTNqg",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "David Guetta"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Harder, Better, Faster, Stronger"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Daft Punk"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Discovery"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2001"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:47"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "JhulBGMA7G4",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Daft Punk"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "The Way I Are (avec Keri Hilson et D.O.E.)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Timbaland"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Shock Value"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2007"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:00"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "iM6iO8TD3tM",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Timbaland"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "I Follow Rivers (The Magician Remix)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Lykke Li"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Wounded Rhymes (Anniversary Edition)"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2011"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "4:40"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "4CaEGG0xpMk",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Lykke Li"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Rock That Body"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "The Black Eyed Peas"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "THE E.N.D. (THE ENERGY NEVER DIES) (International Version)"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2009"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "4:29"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "EXeXTc7IqJE",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "The Black Eyed Peas"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Get Lucky (feat. Pharrell Williams and Nile Rodgers)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Daft Punk"
+                 },
+                 {
+                  "text": ", "
+                 },
+                 {
+                  "text": "Pharrell Williams"
+                 },
+                 {
+                  "text": " et "
+                 },
+                 {
+                  "text": "Nile Rodgers"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Random Access Memories"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2013"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "6:10"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "4D7u5KF7SP8",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Daft Punk"
+                 },
+                 {
+                  "text": ", "
+                 },
+                 {
+                  "text": "Pharrell Williams"
+                 },
+                 {
+                  "text": " et "
+                 },
+                 {
+                  "text": "Nile Rodgers"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Barbra Streisand (Club Mix)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Duck Sauce"
+                 },
+                 {
+                  "text": ", "
+                 },
+                 {
+                  "text": "A-Trak"
+                 },
+                 {
+                  "text": " et "
+                 },
+                 {
+                  "text": "Armand Van Helden"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Quack (Club Mixes)"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2014"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "5:01"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "IiU8n7HUB3M",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Duck Sauce"
+                 },
+                 {
+                  "text": ", "
+                 },
+                 {
+                  "text": "A-Trak"
+                 },
+                 {
+                  "text": " et "
+                 },
+                 {
+                  "text": "Armand Van Helden"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Feel So Close (Radio Edit)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Calvin Harris"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Feel So Close"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2011"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:28"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "Nh_bdvA8cVM",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Calvin Harris"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Sugar (avec Francesco Yates)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Robin Schulz"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Sugar"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2015"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:40"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "j1h0rPYKces",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Robin Schulz"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Face to Face"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Daft Punk"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Discovery"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2001"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "4:01"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "qXI87eMP-bs",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Daft Punk"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Tell Me Why (Radio Edit)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Supermode"
+                 },
+                 {
+                  "text": ", "
+                 },
+                 {
+                  "text": "Axwell"
+                 },
+                 {
+                  "text": " et "
+                 },
+                 {
+                  "text": "Steve Angello"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Tell Me Why (Radio Edit)"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2006"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "2:54"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "fSpYTbuKPCk",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Supermode"
+                 },
+                 {
+                  "text": ", "
+                 },
+                 {
+                  "text": "Axwell"
+                 },
+                 {
+                  "text": " et "
+                 },
+                 {
+                  "text": "Steve Angello"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Dancin (Krono Remix) (avec Luvli)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Aaron Smith"
+                 },
+                 {
+                  "text": " et "
+                 },
+                 {
+                  "text": "Krono"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Dancin (Krono Remix)"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2014"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:19"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "Mnu5-meFyfI",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Aaron Smith"
+                 },
+                 {
+                  "text": " et "
+                 },
+                 {
+                  "text": "Krono"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Sunny"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Boney M."
+                 },
+                 {
+                  "text": " et "
+                 },
+                 {
+                  "text": "R3HAB"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Sunny"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2025"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "2:22"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "L8q6mOyUTpI",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Boney M."
+                 },
+                 {
+                  "text": " et "
+                 },
+                 {
+                  "text": "R3HAB"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Voyager"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Daft Punk"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Discovery"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2001"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:48"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "OWiVJMgms9E",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Daft Punk"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Starlight (20th Anniversary)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "The Supermen Lovers"
+                 },
+                 {
+                  "text": " et "
+                 },
+                 {
+                  "text": "Mani Hoffman"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Starlight (20th Anniversary)"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2022"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "6:02"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "9ltjCEwqsTg",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "The Supermen Lovers"
+                 },
+                 {
+                  "text": " et "
+                 },
+                 {
+                  "text": "Mani Hoffman"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Poker Face"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Lady Gaga"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "The Fame"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2008"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:58"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "oG-4Uvhm4lI",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Lady Gaga"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Feel Good Inc."
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Gorillaz"
+                 },
+                 {
+                  "text": " et "
+                 },
+                 {
+                  "text": "De La Soul"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Demon Days"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2005"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:43"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "NxxjLD2pmlk",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Gorillaz"
+                 },
+                 {
+                  "text": " et "
+                 },
+                 {
+                  "text": "De La Soul"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Moves like Jagger (Studio Recording from \"The Voice\" Performance) (avec Christina Aguilera)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Maroon 5"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Hands All Over (Revised International Standard version)"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2010"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:22"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "2UfIXzKXic0",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Maroon 5"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Hello"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Martin Solveig"
+                 },
+                 {
+                  "text": " et "
+                 },
+                 {
+                  "text": "Dragonette"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Smash"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2011"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "4:42"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "4MKpUqLz82I",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Martin Solveig"
+                 },
+                 {
+                  "text": " et "
+                 },
+                 {
+                  "text": "Dragonette"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Shooting Stars"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Bag Raiders"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Bag Raiders (Deluxe)"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2010"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:56"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "mllzzUjMezU",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Bag Raiders"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Just The Way You Are"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Milky"
+                 },
+                 {
+                  "text": " et "
+                 },
+                 {
+                  "text": "PNAU"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Just The Way You Are"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2026"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:06"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "soSHQygCX_w",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Milky"
+                 },
+                 {
+                  "text": " et "
+                 },
+                 {
+                  "text": "PNAU"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Baianá"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Bakermat"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "The Ringmaster"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2020"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:01"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "O06-PTQYyVk",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Bakermat"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "World, Hold On (Children of the Sky) (avec Steve Edwards)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Bob Sinclar"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Western Dream"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2006"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "6:42"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "Hw2z_MdSf-k",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Bob Sinclar"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Heads Will Roll (A-Trak Remix Radio Edit)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Yeah Yeah Yeahs"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Good Morning Music: Wake Up Workout"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2019"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:24"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "wTrztS8nMmI",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Yeah Yeah Yeahs"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Infinity 2008 (Klaas Vocal Edit)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Guru Josh Project"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Infinity 2008"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2008"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:13"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "KSMCybhA8ho",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Guru Josh Project"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Talk To You (avec 54 Ultra)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "ANOTR"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Talk To You"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2026"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:12"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "3nxq0f8-VU0",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "ANOTR"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Safe and Sound"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Capital Cities"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "In A Tidal Wave of Mystery"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2013"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:13"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "jWpZuFM0Qtk",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Capital Cities"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Levels (Radio Edit)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Avicii"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Levels"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2011"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:20"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "xAgv1mAyxr8",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Avicii"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Party Rock Anthem (avec Lauren Bennett et GoonRock)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "LMFAO"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Sorry For Party Rocking"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2011"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "4:23"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "kmioyMNkgx4",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "LMFAO"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Blue (Da Ba Dee) (DJ Ponte Ice Pop Radio)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Eiffel 65"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Europop"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2011"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "4:44"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "NrVqLGQlieA",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Eiffel 65"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Bad"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Michael Jackson"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "The Essential Michael Jackson"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2005"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "4:08"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "Vc7ZvpQMCzE",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Michael Jackson"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Memories (avec Kid Cudi)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "David Guetta"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Memories"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2010"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:31"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "O_d3DXVb430",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "David Guetta"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Don't Stop The Music"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Rihanna"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Good Girl Gone Bad: Reloaded"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2008"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "4:28"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "C75J03JXz24",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Rihanna"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Push The Feeling On (Mk Dub Revisited Edit)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Nightcrawlers"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Push The Feeling On"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2015"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "4:04"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "nx30Bnvf9CY",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Nightcrawlers"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "D.A.N.C.E."
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Justice"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Cross"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2007"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "4:03"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "P0Nryn0YZ-A",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Justice"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Stayin Alive"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Bee Gees"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "The Ultimate Bee Gees"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2009"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "4:44"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "z2qoihbzc3E",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Bee Gees"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Light It Up (feat. Nyla & Fuse ODG) [Remix] (avec Fuse ODG et Nyla)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Major Lazer"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Peace Is The Mission : Extended"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2015"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "2:47"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "91cPOfKh5Rs",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Major Lazer"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "This Girl (Kungs Vs. Cookin' On 3 Burners)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Kungs"
+                 },
+                 {
+                  "text": " et "
+                 },
+                 {
+                  "text": "Cookin' On 3 Burners"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Layers"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2016"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:16"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "kNtk-CnpL-Y",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Kungs"
+                 },
+                 {
+                  "text": " et "
+                 },
+                 {
+                  "text": "Cookin' On 3 Burners"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Love Foolosophy (Radio Edit)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Jamiroquai"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "A Funk Odyssey"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2001"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:45"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "jxTmLVLK304",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Jamiroquai"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Ghosts 'n' Stuff"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "deadmau5"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "For Lack of a Better Name"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2009"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:15"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "oz7-7ouXUJU",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "deadmau5"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Move Your Feet"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Junior Senior"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "D-D-Don't Don't Stop The Beat"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2002"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:02"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "xI9NfAetZyk",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Junior Senior"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Don't You Worry Child (Radio Edit) (avec John Martin)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Swedish House Mafia"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Don't You Worry Child"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2012"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:33"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "vRqbSgp8w38",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Swedish House Mafia"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Get Down Saturday Night (Special Extended Version)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Oliver Cheatham"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Saturday Night (Expanded Edition)"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "1983"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "7:35"
+                 }
+                ]
+               },
+               "selected": false,
+               "videoId": "3Ngzk9h247I",
+               "shortBylineText": {
+                "runs": [
+                 {
+                  "text": "Oliver Cheatham"
+                 }
+                ]
+               },
+               "canReorder": true
+              }
+             }
+            ],
+            "playlistId": "RDAMVMwU26xVT_vBU",
+            "isInfinite": true,
+            "numItemsToShow": 25,
+            "shuffleToggleButton": {
+             "toggleButtonRenderer": {
+              "defaultIcon": {
+               "iconType": "MUSIC_SHUFFLE"
+              },
+              "defaultServiceEndpoint": {
+               "watchPlaylistEndpoint": {
+                "playlistId": "RDAMVMwU26xVT_vBU",
+                "params": "wAEB8gECGAE%3D"
+               }
+              },
+              "toggledIcon": {
+               "iconType": "MUSIC_SHUFFLE"
+              },
+              "toggledServiceEndpoint": {
+               "watchPlaylistEndpoint": {
+                "playlistId": "RDAMVMwU26xVT_vBU",
+                "params": "wAEB"
+               }
+              }
+             }
+            }
+           }
+          },
+          "hack": true,
+          "musicQueueConfig": {}
+         }
+        }
+       }
+      },
+      {
+       "tabRenderer": {
+        "title": "Paroles"
+       }
+      },
+      {
+       "tabRenderer": {
+        "title": "Commentaires",
+        "content": {
+         "sectionListRenderer": {
+          "targetId": "wU26xVT_vBU"
+         }
+        }
+       }
+      },
+      {
+       "tabRenderer": {
+        "title": "Similaires"
+       }
+      }
+     ]
+    }
+   }
+  }
+ },
+ "videoReporting": {}
+}

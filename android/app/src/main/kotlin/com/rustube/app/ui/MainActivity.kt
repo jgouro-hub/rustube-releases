@@ -1,0 +1,292 @@
+package com.rustube.app.ui
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rustube.app.Graph
+import com.rustube.app.graph
+import com.rustube.app.play.PlayNotes
+import com.rustube.app.play.PlayState
+import com.rustube.app.play.PlayerLink
+import com.rustube.app.sync.Auth
+import com.rustube.core.Item
+import com.rustube.core.Library
+import com.rustube.core.Refused
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Les écrans. Les quatre premiers sont les onglets du bas. */
+sealed interface Screen {
+    data object Home : Screen
+    data object Search : Screen
+    data object Bangerz : Screen
+    data object Playlists : Screen
+    data class PlaylistPage(val id: String) : Screen
+    data class Card(val item: Item) : Screen
+    data class Artist(val name: String) : Screen
+    data object Player : Screen
+    data object Account : Screen
+}
+
+/** Ce que la recherche garde quand on la quitte pour une fiche et qu'on y revient. */
+class SearchMemory {
+    var query by mutableStateOf("")
+    var asked by mutableStateOf("")
+    var hits by mutableStateOf(emptyList<Item>())
+    var busy by mutableStateOf(false)
+    var note by mutableStateOf("")
+}
+
+/** Ce dont tous les écrans ont besoin. */
+class Env(
+    val g: Graph,
+    val link: PlayerLink,
+    val stack: SnapshotStateList<Screen>,
+    val scope: CoroutineScope,
+    val search: SearchMemory,
+    private val say: (String) -> Unit,
+    /** Lance la connexion à Google. */
+    val connect: () -> Unit,
+    private val beforePlay: () -> Unit,
+) {
+    fun open(screen: Screen) {
+        if (stack.lastOrNull() != screen) stack.add(screen)
+    }
+
+    fun back() {
+        if (stack.size > 1) stack.removeAt(stack.lastIndex)
+    }
+
+    /** Change d'onglet. */
+    fun tab(screen: Screen) {
+        stack.clear()
+        stack.add(screen)
+    }
+
+    /** Montre une phrase quelques secondes. */
+    fun note(text: String) = say(text)
+
+    /** Joue une liste à partir d'un de ses morceaux. */
+    fun play(items: List<Item>, start: Int = 0) {
+        beforePlay()
+        link.play(items.map(g.repo::complete), start)
+    }
+
+    fun flame(item: Item) = act { g.repo.toggleFlame(g.repo.complete(item)) }
+
+    /** Fait un geste qui écrit dans la bibliothèque ; un refus est dit à l'utilisateur. */
+    fun act(done: String = "", what: suspend () -> Boolean) {
+        scope.launch {
+            try {
+                val changed = what()
+                if (done.isNotEmpty()) note(if (changed) done else "C'est déjà fait.")
+            } catch (e: Refused) {
+                note(e.message ?: "Impossible.")
+            } catch (e: Exception) {
+                note("Ça n'a pas marché. Réessaie.")
+            }
+        }
+    }
+}
+
+class MainActivity : ComponentActivity() {
+    private lateinit var link: PlayerLink
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // fond sombre partout : les pictogrammes du système restent clairs
+        val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        link = PlayerLink(this, graph.locator)
+        setContent { RustubeTheme { Root(graph, link) } }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        link.connect()
+    }
+
+    override fun onDestroy() {
+        link.release()
+        super.onDestroy()
+    }
+}
+
+@Composable
+private fun Root(g: Graph, link: PlayerLink) {
+    val stack = remember { mutableStateListOf<Screen>(Screen.Home) }
+    val scope = rememberCoroutineScope()
+    val search = remember { SearchMemory() }
+    var note by remember { mutableStateOf("") }
+    var noteId by remember { mutableStateOf(0) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    // la réponse de l'écran de Google
+    val google = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        scope.launch {
+            when (val step = withContext(Dispatchers.IO) { g.auth.finish(result.data) }) {
+                is Auth.Step.Done -> { g.syncer.connected(); note = "Google Drive connecté."; noteId++ }
+                is Auth.Step.Failed -> { note = step.message; noteId++ }
+                is Auth.Step.Ask -> Unit
+            }
+        }
+    }
+    val connect: () -> Unit = {
+        scope.launch {
+            when (val step = withContext(Dispatchers.IO) { g.auth.begin() }) {
+                is Auth.Step.Done -> { g.syncer.connected(); note = "Google Drive connecté."; noteId++ }
+                is Auth.Step.Ask -> google.launch(IntentSenderRequest.Builder(step.intent.intentSender).build())
+                is Auth.Step.Failed -> { note = step.message; noteId++ }
+            }
+        }
+    }
+    // la notification du lecteur a besoin d'un accord sur Android 13 et plus ; la musique joue même sans
+    val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    var asked by remember { mutableStateOf(false) }
+    val beforePlay: () -> Unit = {
+        if (!asked && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            asked = true
+            notify.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+    val env = remember { Env(g, link, stack, scope, search, { note = it; noteId++ }, connect, beforePlay) }
+
+    LaunchedEffect(noteId) {
+        if (note.isNotEmpty()) {
+            delay(4_000)
+            note = ""
+        }
+    }
+    BackHandler(enabled = stack.size > 1) { env.back() }
+
+    val lib by g.repo.library.collectAsStateWithLifecycle()
+    val play by link.state.collectAsStateWithLifecycle()
+    val error by PlayNotes.error.collectAsStateWithLifecycle()
+    val screen = stack.lastOrNull() ?: Screen.Home
+
+    Column(Modifier.fillMaxSize().background(Crypt).windowInsetsPadding(WindowInsets.safeDrawing)) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when (screen) {
+                Screen.Home -> HomeScreen(env, lib, play)
+                Screen.Search -> SearchScreen(env, lib, play)
+                Screen.Bangerz -> BangerzScreen(env, lib, play)
+                Screen.Playlists -> PlaylistsScreen(env, lib)
+                is Screen.PlaylistPage -> PlaylistScreen(env, lib, play, screen.id)
+                is Screen.Card -> CardScreen(env, lib, play, screen.item)
+                is Screen.Artist -> ArtistScreen(env, lib, play, screen.name)
+                Screen.Player -> PlayerScreen(env, lib, play)
+                Screen.Account -> AccountScreen(env)
+            }
+        }
+        if (error.isNotEmpty()) Banner(error, strong = true) { PlayNotes.error.value = "" }
+        if (note.isNotEmpty()) Banner(note, strong = false) { note = "" }
+        if (screen != Screen.Player && play.current != null) MiniPlayer(env, lib, play)
+        if (screen != Screen.Player) Tabs(env, screen)
+    }
+}
+
+/** Une phrase pour l'utilisateur ; un appui la ferme. */
+@Composable
+private fun Banner(text: String, strong: Boolean, onClose: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp).clip(RoundedCornerShape(10.dp)).background(if (strong) Flame else Slab).clickable(onClick = onClose).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, Modifier.weight(1f), color = if (strong) OnFlame else Bone, fontSize = 14.sp)
+        Spacer(Modifier.width(8.dp))
+        Icon(Glyph.CLOSE, if (strong) OnFlame else Muted, 18.dp)
+    }
+}
+
+/** Le morceau en cours, toujours sous la main : un appui ouvre le lecteur. */
+@Composable
+private fun MiniPlayer(env: Env, lib: Library, play: PlayState) {
+    val item = play.current ?: return
+    Row(
+        Modifier.fillMaxWidth().background(Slab).clickable { env.open(Screen.Player) }.padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(item.title, color = Bone, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (play.loading) "Chargement…" else item.artist, color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        FlameTap(lib.isLit(item)) { env.flame(item) }
+        IconTap(if (play.playing) Glyph.PAUSE else Glyph.PLAY, if (play.playing) "Pause" else "Lecture", OnFlame, Flame) { env.link.toggle() }
+        IconTap(Glyph.NEXT, "Morceau suivant") { env.link.next() }
+    }
+}
+
+@Composable
+private fun Tabs(env: Env, screen: Screen) {
+    Row(Modifier.fillMaxWidth().background(Field).height(58.dp), verticalAlignment = Alignment.CenterVertically) {
+        val root = env.stack.firstOrNull() ?: Screen.Home
+        for ((tab, glyph, name) in listOf(
+            Triple(Screen.Home, Glyph.HOME, "Accueil"),
+            Triple(Screen.Search, Glyph.SEARCH, "Chercher"),
+            Triple(Screen.Bangerz, Glyph.FLAME, "Bangers"),
+            Triple(Screen.Playlists, Glyph.LIST, "Playlists"),
+        )) {
+            val on = root == tab
+            Column(Modifier.weight(1f).clickable { env.tab(tab) }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(glyph, if (on) Bone else Muted, 22.dp)
+                Text(name, color = if (on) Bone else Muted, fontSize = 11.sp)
+            }
+        }
+    }
+}
+
+/** L'en-tête d'un écran qu'on quitte par une flèche. */
+@Composable
+fun Header(env: Env, title: String, action: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (env.stack.size > 1) IconTap(Glyph.BACK, "Retour") { env.back() } else Spacer(Modifier.size(12.dp))
+        Title(title, Modifier.weight(1f).padding(start = 4.dp))
+        if (action != null) action()
+    }
+}

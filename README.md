@@ -15,8 +15,9 @@ Get the latest version from the [releases page](../../releases/latest).
 | Windows | `Rustube-windows.exe`: one file, nothing to install, no admin rights |
 | macOS (Intel and Apple Silicon) | `Rustube-macos.zip` |
 | Linux (x86_64) | `Rustube-linux-x86_64.tar.gz` |
+| Android 8 and later | `Rustube-android.apk`: early version, streaming only, nothing is downloaded to the phone |
 
-The app is not signed. On first launch, Windows asks you to click "More info", then "Run anyway"; macOS asks you to allow it in Settings, Privacy & Security.
+The app is not signed. On first launch, Windows asks you to click "More info", then "Run anyway"; macOS asks you to allow it in Settings, Privacy & Security; Android asks you to allow installs from your browser.
 
 The interface is in French.
 
@@ -36,4 +37,4 @@ No account needed, no ads, no tracking.
 
 Rustube downloads [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org) and [Deno](https://deno.com) the first time it needs them. It is not affiliated with YouTube or Google. Only download music you have the right to download.
 
-This repository holds the releases only; the source code is not public. Found a bug? Open an [issue](../../issues).
+The desktop app is closed source: this repository only holds its releases. The Android app is free software under the GPL version 3, and its source is in [`android`](android). Found a bug? Open an [issue](../../issues).

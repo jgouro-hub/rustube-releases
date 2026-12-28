@@ -1,0 +1,239 @@
+{
+ "contents": {
+  "tabbedSearchResultsRenderer": {
+   "tabs": [
+    {
+     "tabRenderer": {
+      "content": {
+       "sectionListRenderer": {
+        "contents": [
+         {
+          "musicCardShelfRenderer": {
+           "contents": [
+            {
+             "musicResponsiveListItemRenderer": {
+              "flexColumns": [
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Jóga "
+                   },
+                   {
+                    "text": "« live » 🎵"
+                   }
+                  ]
+                 }
+                }
+               },
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Björk"
+                   },
+                   {
+                    "text": " • "
+                   },
+                   {
+                    "text": "Homogenic"
+                   },
+                   {
+                    "text": " • "
+                   },
+                   {
+                    "text": "1:02:03"
+                   }
+                  ]
+                 }
+                }
+               }
+              ],
+              "playlistItemData": {
+               "videoId": "aaaaaaaaaaa"
+              },
+              "menu": {
+               "musicResponsiveListItemRenderer": {
+                "flexColumns": [
+                 {
+                  "musicResponsiveListItemFlexColumnRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Imbriqué"
+                     }
+                    ]
+                   }
+                  }
+                 },
+                 {
+                  "musicResponsiveListItemFlexColumnRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "X • 1:00"
+                     }
+                    ]
+                   }
+                  }
+                 }
+                ],
+                "playlistItemData": {
+                 "videoId": "zzzzzzzzzzz"
+                }
+               }
+              }
+             }
+            }
+           ]
+          }
+         },
+         {
+          "musicShelfRenderer": {
+           "contents": [
+            {
+             "musicResponsiveListItemRenderer": {
+              "flexColumns": [
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Un artiste, pas un morceau"
+                   }
+                  ]
+                 }
+                }
+               },
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Artiste"
+                   },
+                   {
+                    "text": " • "
+                   },
+                   {
+                    "text": "12 M d'abonnés"
+                   }
+                  ]
+                 }
+                }
+               }
+              ]
+             }
+            },
+            {
+             "musicResponsiveListItemRenderer": {
+              "flexColumns": [
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "群青日和"
+                   }
+                  ]
+                 }
+                }
+               },
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "東京事変"
+                   },
+                   {
+                    "text": " • "
+                   },
+                   {
+                    "text": "教育"
+                   }
+                  ]
+                 }
+                }
+               }
+              ],
+              "playlistItemData": {
+               "videoId": "bbbbbbbbbbb"
+              }
+             }
+            },
+            {
+             "musicResponsiveListItemRenderer": {
+              "flexColumns": [
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Sans artiste"
+                   }
+                  ]
+                 }
+                }
+               }
+              ],
+              "playlistItemData": {
+               "videoId": "ccccccccccc"
+              }
+             }
+            },
+            {
+             "musicResponsiveListItemRenderer": {
+              "flexColumns": [
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {}
+               },
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Sans titre"
+                   }
+                  ]
+                 }
+                }
+               }
+              ],
+              "playlistItemData": {
+               "videoId": "eeeeeeeeeee"
+              }
+             }
+            },
+            {
+             "musicResponsiveListItemRenderer": {
+              "playlistItemData": {
+               "videoId": "fffffffffff"
+              }
+             }
+            },
+            {
+             "musicResponsiveListItemRenderer": null
+            },
+            {
+             "musicResponsiveListItemRenderer": {
+              "playlistItemData": {
+               "videoId": 12
+              },
+              "flexColumns": "non"
+             }
+            }
+           ]
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,196 @@
+package com.rustube.core
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+/** Les genres de lignes que cette version comprend. Les autres (`style`, `map`, ceux à venir) sont gardés sans être lus. */
+object Kinds {
+    const val FLAME = "flame"
+    const val PLAYLIST = "playlist"
+    const val HEARD = "heard"
+    const val TRACK = "track"
+}
+
+/** Un morceau tel que l'appli le montre : d'où qu'il vienne (recherche, flamme, playlist, téléchargé sur le PC). */
+data class Item(
+    val artist: String,
+    val title: String,
+    /** Identifiant YouTube ; vide s'il est inconnu (on le cherche au moment d'écouter). */
+    val video: String = "",
+    /** « 3:42 », vide si inconnue. */
+    val duration: String = "",
+    /** Date de la ligne d'où il vient, en millisecondes ; 0 pour un résultat de recherche. */
+    val at: Long = 0,
+) {
+    val key: String get() = Keys.trackKey(artist, title)
+
+    companion object {
+        fun of(s: Song) = Item(s.artist, s.title, s.id, s.duration)
+    }
+}
+
+data class Playlist(val id: String, val name: String, val dir: String, val tracks: List<Item>, val at: Long)
+
+/** Tout ce que l'appli montre, tiré des lignes connues. */
+class Library(known: Map<RecKey, Rec>) {
+    /** Bangers : les morceaux flammés, le plus récent d'abord. */
+    val flames: List<Item>
+    val lit: Set<String>
+    val heard: Set<String>
+    val playlists: List<Playlist>
+    /** Les morceaux téléchargés sur un autre appareil, le plus récent d'abord. */
+    val tracks: List<Item>
+    private val videos = HashMap<String, String>()
+
+    init {
+        val f = ArrayList<Item>()
+        val h = HashSet<String>()
+        val p = ArrayList<Playlist>()
+        val t = ArrayList<Item>()
+        val on = HashSet<String>()
+        for (r in known.values) {
+            if (r.gone) continue
+            when (r.k) {
+                Kinds.FLAME -> {
+                    note(r.id, r.text("video"))
+                    if (r.flag("on")) {
+                        on.add(r.id)
+                        f.add(Item(r.text("artist"), r.text("title"), r.text("video"), at = r.t))
+                    }
+                }
+                Kinds.HEARD -> h.add(r.id)
+                Kinds.TRACK -> {
+                    note(r.id, r.text("video"))
+                    t.add(Item(r.text("artist"), r.text("title"), r.text("video"), Durations.show(number(r.d["duration"])), r.t))
+                }
+                Kinds.PLAYLIST -> {
+                    val list = (r.d["tracks"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.map { e ->
+                        Item(str(e["artist"]), str(e["title"]), str(e["video"]), str(e["duration"]), r.t).also { note(it.key, it.video) }
+                    }
+                    p.add(Playlist(r.id, r.text("name").ifEmpty { r.id.substringAfterLast('/') }, r.text("dir"), list, r.t))
+                }
+            }
+        }
+        flames = f.sortedWith(compareByDescending<Item> { it.at }.thenBy { it.key })
+        lit = on
+        heard = h
+        playlists = p.sortedWith(compareBy<Playlist> { it.name.lowercase() }.thenBy { it.id })
+        tracks = t.sortedWith(compareByDescending<Item> { it.at }.thenBy { it.key })
+    }
+
+    private fun note(key: String, video: String) {
+        if (video.isNotEmpty()) videos.putIfAbsent(key, video)
+    }
+
+    /** À trier : téléchargés depuis moins de 30 jours, ni écoutés ni flammés (comme l'accueil du PC). */
+    fun toSort(now: Long): List<Item> = tracks.filter { it.at > now - 30 * DAY && it.key !in heard && it.key !in lit }
+
+    /** L'identifiant YouTube connu pour un morceau, sinon vide. */
+    fun videoOf(key: String): String = videos[key] ?: ""
+
+    fun isLit(item: Item): Boolean = item.key in lit
+
+    fun isHeard(item: Item): Boolean = item.key in heard
+
+    /** Les playlists qui contiennent ce morceau. */
+    fun listsWith(key: String): Set<String> = playlists.filter { p -> p.tracks.any { it.key == key } }.map { it.id }.toSet()
+
+    companion object {
+        const val DAY = 86_400_000L
+        val EMPTY = Library(emptyMap())
+
+        private fun str(e: JsonElement?): String = (e as? JsonPrimitive)?.takeIf { it.isString }?.content ?: ""
+        private fun number(e: JsonElement?): Long = (e as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toDoubleOrNull()?.toLong() ?: 0
+    }
+}
+
+/** Une modification refusée, avec une phrase à montrer. */
+class Refused(message: String) : Exception(message)
+
+/** Les gestes de l'utilisateur, traduits en lignes à enregistrer. Chaque fonction renvoie la ligne nouvelle, ou `null` s'il n'y a rien à changer. */
+class Edits(private val me: String, private val now: () -> Long = System::currentTimeMillis) {
+    /** Allume ou éteint la flamme d'un morceau. Éteinte, la ligne reste (`on` à faux), comme sur le PC. */
+    fun toggleFlame(known: Map<RecKey, Rec>, item: Item): Rec {
+        val old = known[RecKey(Kinds.FLAME, item.key)]
+        val live = old?.takeIf { !it.gone }
+        val set = buildJsonObject {
+            // le PC garde le nom sous lequel la flamme a été posée la première fois
+            put("artist", live?.text("artist")?.ifEmpty { null } ?: item.artist)
+            put("title", live?.text("title")?.ifEmpty { null } ?: item.title)
+            put("video", item.video.ifEmpty { live?.text("video") ?: "" })
+            put("on", !(live?.flag("on") ?: false))
+        }
+        return Merge.put(old, Kinds.FLAME, item.key, set, now(), me)
+    }
+
+    /** Marque un morceau comme écouté (ou écarté). */
+    fun markHeard(known: Map<RecKey, Rec>, key: String): Rec? {
+        val old = known[RecKey(Kinds.HEARD, key)]
+        if (old != null && !old.gone) return null
+        return Merge.put(old, Kinds.HEARD, key, JsonObject(emptyMap()), now(), me)
+    }
+
+    /** Remet un morceau parmi ceux à trier. */
+    fun unmarkHeard(known: Map<RecKey, Rec>, key: String): Rec? {
+        val old = known[RecKey(Kinds.HEARD, key)]?.takeIf { !it.gone } ?: return null
+        return Merge.remove(old, now(), me)
+    }
+
+    /** Crée une playlist à la racine de la bibliothèque. */
+    fun createPlaylist(known: Map<RecKey, Rec>, name: String): Rec {
+        val clean = name.trim().replace(Regex("\\s+"), " ")
+        if (clean.isEmpty()) throw Refused("Donne un nom à la playlist.")
+        // sur le PC, une playlist est un dossier : son nom doit pouvoir en être un (`library::safe_name`)
+        if (clean.any { it in "/\\:*?\"<>|" || Character.isISOControl(it) } || clean.startsWith(".") || clean.endsWith(".") || clean.length > 80) {
+            throw Refused("Ce nom ne convient pas : évite / \\ : * ? \" < > | et les points au début ou à la fin.")
+        }
+        val id = Keys.playlistId("", clean)
+        val old = known[RecKey(Kinds.PLAYLIST, id)]
+        if (old != null && !old.gone) throw Refused("Une playlist porte déjà ce nom.")
+        return Merge.put(old, Kinds.PLAYLIST, id, Fields.of("name" to clean, "dir" to "", "tracks" to JsonArray(emptyList())), now(), me)
+    }
+
+    /** Ajoute un morceau à la fin d'une playlist ; `null` s'il y est déjà. */
+    fun addToPlaylist(known: Map<RecKey, Rec>, id: String, item: Item): Rec? {
+        val old = known[RecKey(Kinds.PLAYLIST, id)]?.takeIf { !it.gone } ?: throw Refused("Cette playlist n'existe plus.")
+        val tracks = (old.d["tracks"] as? JsonArray).orEmpty()
+        if (tracks.any { keyOf(it) == item.key }) return null
+        val entry = Fields.of("artist" to item.artist, "title" to item.title, "duration" to item.duration, "video" to item.video)
+        return Merge.put(old, Kinds.PLAYLIST, id, Fields.of("tracks" to JsonArray(tracks + entry)), now(), me)
+    }
+
+    /** Retire un morceau d'une playlist ; `null` s'il n'y est pas. */
+    fun removeFromPlaylist(known: Map<RecKey, Rec>, id: String, key: String): Rec? {
+        val old = known[RecKey(Kinds.PLAYLIST, id)]?.takeIf { !it.gone } ?: return null
+        val tracks = (old.d["tracks"] as? JsonArray).orEmpty()
+        val kept = tracks.filter { keyOf(it) != key }
+        if (kept.size == tracks.size) return null
+        return Merge.put(old, Kinds.PLAYLIST, id, Fields.of("tracks" to JsonArray(kept)), now(), me)
+    }
+
+    private fun keyOf(e: JsonElement): String? {
+        val o = e as? JsonObject ?: return null
+        fun s(n: String) = (o[n] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: ""
+        return Keys.trackKey(s("artist"), s("title"))
+    }
+}
+
+/** Durées : « 3:42 » d'un côté, secondes de l'autre. */
+object Durations {
+    fun show(seconds: Long): String {
+        if (seconds <= 0) return ""
+        val (h, m, s) = Triple(seconds / 3600, seconds / 60 % 60, seconds % 60)
+        return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+    }
+
+    /** 0 si le texte n'est pas une durée. */
+    fun seconds(text: String): Long {
+        val parts = text.split(":")
+        if (parts.size !in 2..3 || parts.any { it.isEmpty() || !it.all(Char::isDigit) || it.length > 4 }) return 0
+        return parts.fold(0L) { acc, p -> acc * 60 + p.toLong() }
+    }
+}

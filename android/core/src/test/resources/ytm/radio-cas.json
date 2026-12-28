@@ -1,0 +1,223 @@
+{
+ "contents": {
+  "singleColumnMusicWatchNextResultsRenderer": {
+   "tabbedRenderer": {
+    "watchNextTabbedResultsRenderer": {
+     "tabs": [
+      {
+       "tabRenderer": {
+        "content": {
+         "musicQueueRenderer": {
+          "content": {
+           "playlistPanelRenderer": {
+            "contents": [
+             {
+              "playlistPanelVideoRenderer": {
+               "videoId": "aaaaaaaaaaa",
+               "title": {
+                "runs": [
+                 {
+                  "text": "Cecilia"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Simon & Garfunkel"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "Bridge"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "1970"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "2:55"
+                 }
+                ]
+               }
+              }
+             },
+             {
+              "playlistPanelVideoWrapperRenderer": {
+               "primaryRenderer": {
+                "playlistPanelVideoRenderer": {
+                 "videoId": "bbbbbbbbbbb",
+                 "title": {
+                  "runs": [
+                   {
+                    "text": "Version son"
+                   }
+                  ]
+                 },
+                 "longBylineText": {
+                  "runs": [
+                   {
+                    "text": "A"
+                   },
+                   {
+                    "text": " & "
+                   },
+                   {
+                    "text": "B"
+                   },
+                   {
+                    "text": ", "
+                   },
+                   {
+                    "text": "C"
+                   },
+                   {
+                    "text": " • "
+                   },
+                   {
+                    "text": "Album"
+                   }
+                  ]
+                 },
+                 "lengthText": {
+                  "runs": [
+                   {
+                    "text": "1:02:03"
+                   }
+                  ]
+                 }
+                }
+               },
+               "counterpart": [
+                {
+                 "counterpartRenderer": {
+                  "playlistPanelVideoRenderer": {
+                   "videoId": "ccccccccccc",
+                   "title": {
+                    "runs": [
+                     {
+                      "text": "Version clip"
+                     }
+                    ]
+                   },
+                   "longBylineText": {
+                    "runs": [
+                     {
+                      "text": "A"
+                     },
+                     {
+                      "text": " • "
+                     },
+                     {
+                      "text": "3 M de vues"
+                     }
+                    ]
+                   },
+                   "lengthText": {
+                    "runs": [
+                     {
+                      "text": "4:00"
+                     }
+                    ]
+                   }
+                  }
+                 }
+                }
+               ]
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "videoId": "ddddddddddd",
+               "title": {
+                "runs": [
+                 {
+                  "text": "Ni artiste ni durée"
+                 }
+                ]
+               }
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "videoId": "eeeeeeeeeee",
+               "title": {
+                "runs": [
+                 {
+                  "text": "Illisible"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "X"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "1:00"
+                 }
+                ]
+               },
+               "unplayableText": {
+                "runs": [
+                 {
+                  "text": "Vidéo indisponible"
+                 }
+                ]
+               }
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Sans numéro"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "X"
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "1:00"
+                 }
+                ]
+               }
+              }
+             },
+             {
+              "automixPreviewVideoRenderer": {
+               "content": {}
+              }
+             }
+            ]
+           }
+          }
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  }
+ }
+}
