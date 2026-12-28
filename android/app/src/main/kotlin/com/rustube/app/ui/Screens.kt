@@ -92,6 +92,7 @@ fun HomeScreen(env: Env, lib: Library, play: PlayState) {
                 Title("RUSTUBE", Modifier.weight(1f))
                 IconTap(Glyph.CLOUD, "Google Drive et synchronisation", if (connected && !sync.denied) Bone else Muted) { env.open(Screen.Account) }
             }
+            UpdateCard(env)
             if (!connected) {
                 Column(Modifier.padding(14.dp).clip(RoundedCornerShape(12.dp)).background(Slab).padding(14.dp)) {
                     Text("Connecte ton Google Drive pour retrouver tes bangers et tes playlists sur tous tes appareils.", color = Bone, fontSize = 15.sp)
@@ -124,6 +125,20 @@ fun HomeScreen(env: Env, lib: Library, play: PlayState) {
     }, extra = { item ->
         IconTap(Glyph.CHECK, "Marquer comme écouté", Muted) { env.act { env.g.repo.markHeard(item.key) } }
     })
+}
+
+/** Une nouvelle version : rien à voir tant qu'il n'y en a pas. */
+@Composable
+private fun UpdateCard(env: Env) {
+    val up by env.g.updater.state.collectAsStateWithLifecycle()
+    val v = up.found ?: return
+    Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Slab).padding(14.dp)) {
+        Text("Rustube ${v.name} est sortie.", color = Bone, fontSize = 15.sp)
+        Hint(up.note.ifEmpty { "L'appli se ferme pour s'installer. Rouvre-la ensuite, rien n'est perdu." })
+        Spacer(Modifier.height(10.dp))
+        if (up.busy) Hint(if (up.part < 1f) "Téléchargement… ${(up.part * 100).toInt()} %" else "Installation…")
+        else MainButton("Mettre à jour") { env.g.updater.install() }
+    }
 }
 
 @Composable
@@ -465,6 +480,7 @@ fun AccountScreen(env: Env) {
     val sync by env.g.syncer.status.collectAsStateWithLifecycle()
     LazyColumn(Modifier.fillMaxSize()) {
         item { Header(env, "Google Drive") }
+        item { UpdateCard(env) }
         item {
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
@@ -496,6 +512,9 @@ fun AccountScreen(env: Env) {
                     }
                 }
                 Spacer(Modifier.height(8.dp))
+                val up by env.g.updater.state.collectAsStateWithLifecycle()
+                Hint("Rustube ${env.g.updater.version}. " + if (up.checking) "Je regarde…" else if (up.found != null) "" else up.note)
+                if (up.found == null) PlainButton("Chercher une mise à jour", Modifier.fillMaxWidth()) { env.g.updater.check(asked = true) }
                 Hint("Nom de cet appareil : ${env.g.repo.device}")
                 Hint("Rustube est un logiciel libre (GPL version 3). La musique vient de YouTube Music, lue grâce à NewPipe Extractor. Rien n'est téléchargé sur le téléphone.")
                 Spacer(Modifier.height(20.dp))

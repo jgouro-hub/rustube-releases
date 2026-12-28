@@ -150,6 +150,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         link.connect()
+        graph.updater.check()
     }
 
     override fun onDestroy() {

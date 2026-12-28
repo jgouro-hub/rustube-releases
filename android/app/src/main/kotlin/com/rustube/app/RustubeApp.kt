@@ -8,6 +8,7 @@ import com.rustube.app.data.Repo
 import com.rustube.app.play.Locator
 import com.rustube.app.sync.Auth
 import com.rustube.app.sync.Syncer
+import com.rustube.app.update.Updater
 import com.rustube.net.Deezer
 import com.rustube.net.NewPipeResolver
 import com.rustube.net.YtMusic
@@ -30,6 +31,7 @@ class Graph(context: Context) {
     val deezer = Deezer(http)
     val auth = Auth(context, prefs)
     val syncer = Syncer(context, repo, auth, http, prefs, scope)
+    val updater = Updater(context, http, scope)
     val locator = Locator(repo, music, NewPipeResolver(http))
 
     init {

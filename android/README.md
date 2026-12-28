@@ -2,7 +2,7 @@
 
 Le compagnon de Rustube (PC) : écouter, trier, flammer. La musique vient de YouTube Music et n'est jamais
 téléchargée sur le téléphone. Les bangers, les playlists et ce qui a été écouté se synchronisent par le dossier
-caché de l'appli dans le Google Drive de l'utilisateur, dans un petit format JSON (voir `core/.../Sync.kt`).
+caché de l'appli dans le Google Drive de l'utilisateur, au format décrit dans `docs/synchro.md` du dépôt du PC.
 
 ## Modules
 
@@ -18,7 +18,7 @@ Il faut un JDK 17 complet et les outils Android en ligne de commande (`sdk.dir` 
 
 ```sh
 # une seule fois : lire et accepter les licences du SDK Android
-$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses
+~/android-sdk/cmdline-tools/latest/bin/sdkmanager --licenses
 
 ./gradlew :core:test :net:test      # les essais, sans SDK Android
 ./gradlew :app:assembleRelease      # l'APK : app/build/outputs/apk/release/app-release.apk
