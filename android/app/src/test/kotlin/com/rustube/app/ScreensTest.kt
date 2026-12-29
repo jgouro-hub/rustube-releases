@@ -166,6 +166,14 @@ class ScreensTest {
         env.stack.add(Screen.Player)
         shot("fiche") { CardScreen(env, lib, play, lib.wishes[0]) }
         shot("artiste") { ArtistScreen(env, lib, play, "Vinka") }
+        // vraies réponses de YouTube Music ; sans réseau, la page le dit
+        val real = try { g.music.releases("Panda Dub") } catch (_: Exception) { emptyList() }
+        shot("artiste-albums") { ArtistScreen(env, lib, play, "Panda Dub") }
+        Thread.sleep(3000)
+        shot("artiste-albums") { ArtistScreen(env, lib, play, "Panda Dub") }
+        real.firstOrNull()?.let { r ->
+            repeat(2) { shot("album") { DiscScreen(env, lib, play, r, "Panda Dub") } }
+        }
         shot("attente") { WaitingScreen(env, lib, play) }
         shot("genre") { PlaylistScreen(env, lib, play, "dub") }
         shot("lecture", tabs = false) { PlayerScreen(env, lib, play) }

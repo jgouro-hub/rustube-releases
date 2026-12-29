@@ -68,7 +68,7 @@ class PlayerLink(context: Context, private val locator: Locator) {
             queue = queue,
             index = if (queue.isEmpty()) -1 else p.currentMediaItemIndex,
             playing = p.isPlaying,
-            loading = p.playbackState == Player.STATE_BUFFERING && p.playWhenReady,
+            loading = p.playWhenReady && (p.playbackState == Player.STATE_BUFFERING || p.playbackState == Player.STATE_IDLE && PlayNotes.retrying.value),
         )
     }
 

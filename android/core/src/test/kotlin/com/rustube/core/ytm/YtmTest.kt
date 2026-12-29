@@ -1,6 +1,7 @@
 package com.rustube.core.ytm
 
 import com.rustube.core.Neighbor
+import com.rustube.core.Release
 import com.rustube.core.Song
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -56,8 +57,36 @@ class YtmTest {
     }
 
     @Test
+    fun `les sorties d'un artiste`() {
+        fun card(id: String, title: String, about: String) = """{"musicTwoRowItemRenderer":{"title":{"runs":[{"text":"$title"}]},"subtitle":{"runs":[$about]},"navigationEndpoint":{"browseEndpoint":{"browseId":"$id"}},
+            "thumbnailRenderer":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://x/petit"},{"url":"https://x/grand"}]}}}}}"""
+        fun shelf(title: String, more: String, cards: String) = """{"musicCarouselShelfRenderer":{"header":{"musicCarouselShelfBasicHeaderRenderer":{"title":{"runs":[{"text":"$title"}]}$more}},"contents":[$cards]}}"""
+        val page = "[" + listOf(
+            shelf("Albums", "", card("MPREb_a", "Horizons", """{"text":"2019"}""")),
+            shelf("Singles et EP", ""","moreContentButton":{"buttonRenderer":{"navigationEndpoint":{"browseEndpoint":{"browseId":"MPADx","params":"P%3D"}}}}""", card("MPREb_b", "Lent", """{"text":"EP"},{"text":" • "},{"text":"2018"}""")),
+            shelf("Vous aimerez peut-être aussi", "", card("UCx", "THK", "")),
+        ).joinToString(",") + "]"
+        val (l, more) = Ytm.parseReleases(page)
+        assertEquals(listOf(Release("MPREb_a", "Horizons", "2019", "https://x/grand", true), Release("MPREb_b", "Lent", "EP, 2018", "https://x/grand", false)), l)
+        assertEquals(listOf(Ytm.More("MPADx", "P%3D", false)), more)
+    }
+
+    @Test
+    fun `la page d'un album donne la durée à part, et l'artiste par son nom exact`() {
+        fun text(t: String) = """{"text":{"runs":[{"text":"$t"}]}}"""
+        val row = """[{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"uo6q8FmN2qs"},"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":${text("Waves")}},{"musicResponsiveListItemFlexColumnRenderer":{"text":{}}}],"fixedColumns":[{"musicResponsiveListItemFixedColumnRenderer":${text("2:38")}}]}}]"""
+        assertEquals(listOf(Song("uo6q8FmN2qs", "", "Waves", "2:38")), Ytm.parseSongs(row))
+        fun artist(id: String, name: String) = """{"musicResponsiveListItemRenderer":{"navigationEndpoint":{"browseEndpoint":{"browseId":"$id"}},"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":${text(name)}}]}}"""
+        val found = "[${artist("UCa", "Panda")},${artist("UCb", "Panda Dub")}]"
+        assertEquals("UCb", Ytm.parseArtist(found, "panda dub"))
+        assertEquals(null, Ytm.parseArtist(found, "Vinka"))
+    }
+
+    @Test
     fun `une réponse illisible donne une liste vide`() {
         for (g in garbage) {
+            assertEquals(emptyList<Release>() to emptyList<Ytm.More>(), Ytm.parseReleases(g))
+            assertEquals(null, Ytm.parseArtist(g, "x"))
             assertEquals(emptyList<Song>(), Ytm.parseSongs(g))
             assertEquals(emptyList<Song>(), Ytm.parseRadio(g))
             assertEquals(emptyList<Neighbor>(), DeezerParse.artists(g))

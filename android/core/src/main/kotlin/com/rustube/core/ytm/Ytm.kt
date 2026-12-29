@@ -1,5 +1,7 @@
 package com.rustube.core.ytm
 
+import com.rustube.core.Keys
+import com.rustube.core.Release
 import com.rustube.core.Song
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -13,6 +15,8 @@ import kotlinx.serialization.json.putJsonObject
 object Ytm {
     /** Filtre « Titres » de la recherche. */
     private const val SONGS = "EgWKAQIIAWoMEA4QChADEAQQCRAF"
+    /** Filtre « Artistes ». */
+    private const val ARTISTS = "EgWKAQIgAWoMEA4QChADEAQQCRAF"
     private const val DOT = " • "
     /** Bien au-delà d'une vraie réponse : évite de déborder la pile sur une réponse absurde. */
     private const val MAX_DEPTH = 200
@@ -22,6 +26,17 @@ object Ytm {
     fun searchBody(query: String, lang: String = "fr"): String = body(lang) {
         put("query", query)
         put("params", SONGS)
+    }
+
+    fun artistBody(name: String, lang: String = "fr"): String = body(lang) {
+        put("query", name)
+        put("params", ARTISTS)
+    }
+
+    /** Corps de `POST /youtubei/v1/browse` : la page d'un artiste, d'un album, ou la suite d'un rayon. */
+    fun browseBody(id: String, params: String = "", lang: String = "fr"): String = body(lang) {
+        put("browseId", id)
+        if (params.isNotEmpty()) put("params", params)
     }
 
     /** Corps de `POST /youtubei/v1/next` : la radio d'un titre. */
@@ -40,7 +55,44 @@ object Ytm {
         fun column(i: Int) = runs(columns.getOrNull(i)["musicResponsiveListItemFlexColumnRenderer"]["text"]).joinToString("")
         // « artiste • album • 3:28 »
         val about = column(1).split(DOT)
-        Song(id, artist = about.first(), title = column(0), duration = about.last().takeIf(::isDuration).orEmpty())
+        // la page d'un album met la durée dans une colonne à part
+        val side = runs((item["fixedColumns"] as? JsonArray)?.firstOrNull()["musicResponsiveListItemFixedColumnRenderer"]["text"]).joinToString("")
+        Song(id, artist = about.first(), title = column(0), duration = (about.last().takeIf(::isDuration) ?: side.takeIf(::isDuration)).orEmpty())
+    }.filter { it.title.isNotEmpty() }
+
+    /** La page de l'artiste qui porte exactement ce nom ; `null` s'il n'y en a pas. */
+    fun parseArtist(json: String, name: String): String? = collect(json, "musicResponsiveListItemRenderer").firstNotNullOfOrNull { item ->
+        val id = item["navigationEndpoint"]["browseEndpoint"]["browseId"].str()?.takeIf { it.startsWith("UC") } ?: return@firstNotNullOfOrNull null
+        val title = runs((item["flexColumns"] as? JsonArray)?.firstOrNull()["musicResponsiveListItemFlexColumnRenderer"]["text"]).joinToString("")
+        id.takeIf { Keys.norm(title) == Keys.norm(name) }
+    }
+
+    /** La suite d'un rayon de sorties. */
+    data class More(val id: String, val params: String, val album: Boolean)
+
+    /** Les sorties de la page d'un artiste, et les rayons à suivre pour les avoir toutes. */
+    fun parseReleases(json: String): Pair<List<Release>, List<More>> {
+        val out = ArrayList<Release>()
+        val more = ArrayList<More>()
+        for (shelf in collect(json, "musicCarouselShelfRenderer")) {
+            val head = shelf["header"]["musicCarouselShelfBasicHeaderRenderer"]
+            val album = runs(head["title"]).joinToString("").lowercase().startsWith("album")
+            val l = parseCards(shelf.toString(), album)
+            // les autres rayons : clips, artistes proches
+            if (l.isEmpty()) continue
+            out.addAll(l)
+            val next = head["moreContentButton"]["buttonRenderer"]["navigationEndpoint"]["browseEndpoint"]
+            val (id, params) = (next["browseId"].str() ?: continue) to (next["params"].str() ?: continue)
+            more.add(More(id, params, album))
+        }
+        return out.distinctBy { it.id } to more
+    }
+
+    /** Les sorties d'un rayon. */
+    fun parseCards(json: String, album: Boolean): List<Release> = collect(json, "musicTwoRowItemRenderer").mapNotNull { c ->
+        val id = c["navigationEndpoint"]["browseEndpoint"]["browseId"].str()?.takeIf { it.startsWith("MPREb_") } ?: return@mapNotNull null
+        val cover = (c["thumbnailRenderer"]["musicThumbnailRenderer"]["thumbnail"]["thumbnails"] as? JsonArray)?.lastOrNull()["url"].str().orEmpty()
+        Release(id, runs(c["title"]).joinToString(""), runs(c["subtitle"]).joinToString("").replace(DOT, ", "), cover.takeIf { it.startsWith("https://") }.orEmpty(), album)
     }.filter { it.title.isNotEmpty() }
 
     /** Les morceaux d'une radio, dans l'ordre, titre de départ compris ; liste vide si la réponse est illisible. */

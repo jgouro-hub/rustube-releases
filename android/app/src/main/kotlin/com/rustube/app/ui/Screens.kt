@@ -408,6 +408,7 @@ fun ArtistScreen(env: Env, lib: Library, play: PlayState, name: String) {
                     }
                     Spacer(Modifier.height(16.dp))
                 }
+                Releases(env, name)
                 Title("Artistes proches", small = true)
                 when {
                     near == null -> Hint("Recherche…", Modifier.padding(vertical = 8.dp))

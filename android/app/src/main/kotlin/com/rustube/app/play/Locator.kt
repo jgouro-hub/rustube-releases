@@ -69,14 +69,12 @@ class Locator(private val repo: Repo, private val music: YtMusic, private val re
             return s
         } catch (e: StreamUnavailable) {
             val fail = PlayFailed(e.why, e.message ?: "Ce morceau ne peut pas être lu.")
-            if (e.why != StreamFail.OFFLINE) streams[video] = Found(null, fail, now)
+            if (e.why == StreamFail.GONE || e.why == StreamFail.BLOCKED) streams[video] = Found(null, fail, now)
             throw fail
         } catch (e: IOException) {
             throw PlayFailed(StreamFail.OFFLINE, "Pas de réseau.")
         } catch (e: Exception) {
-            val fail = PlayFailed(StreamFail.GONE, "Ce morceau ne peut pas être lu.")
-            streams[video] = Found(null, fail, now)
-            throw fail
+            throw PlayFailed(StreamFail.FLAKY, "Ce morceau ne peut pas être lu.")
         }
     }
 

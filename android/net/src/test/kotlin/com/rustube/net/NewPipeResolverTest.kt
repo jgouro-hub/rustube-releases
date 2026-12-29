@@ -91,12 +91,17 @@ class NewPipeResolverTest : WebTest() {
             AccountTerminatedException("x") to "La chaîne de ce titre a été fermée.",
             ContentNotSupportedException("x") to "Ce titre n'est pas dans un format lisible.",
             ContentNotAvailableException("Got error ERROR: \"Video unavailable\"") to "Ce titre n'est plus disponible sur YouTube.",
-            ParsingException("x") to "YouTube n'a pas envoyé ce titre.",
-            IllegalStateException() to "YouTube n'a pas envoyé ce titre.",
         )
         for ((e, message) in l) {
             assertEquals(StreamFail.GONE, why(e), e.toString())
             assertEquals(message, explain(e).message)
+        }
+    }
+
+    @Test
+    fun `une mauvaise réponse peut passer au prochain essai`() {
+        for (e in listOf(ParsingException("x"), IllegalStateException(), ContentNotAvailableException("Got error UNPLAYABLE: \"The page needs to be reloaded.\""))) {
+            assertEquals(StreamFail.FLAKY, why(e), e.toString())
         }
     }
 
@@ -110,7 +115,7 @@ class NewPipeResolverTest : WebTest() {
     fun `sans son, la vraie cause est cherchée dans les erreurs`() {
         assertEquals(StreamFail.OFFLINE, noSound(listOf(ParsingException("x"), ExtractionException("Couldn't get audio streams", IOException()))).why)
         val none = noSound(emptyList())
-        assertEquals(StreamFail.GONE, none.why)
+        assertEquals(StreamFail.FLAKY, none.why)
         assertEquals("Aucun son lisible pour ce titre.", none.message)
     }
 

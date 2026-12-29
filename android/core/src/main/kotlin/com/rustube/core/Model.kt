@@ -5,6 +5,9 @@ data class Song(val id: String, val artist: String, val title: String, val durat
     val key: String get() = Keys.trackKey(artist, title)
 }
 
+/** Un album, un single ou un EP de YouTube Music. `about` : « 2019 », « EP, 2023 ». */
+data class Release(val id: String, val title: String, val about: String, val cover: String, val album: Boolean)
+
 /** Un artiste vu par Deezer. */
 data class Neighbor(val name: String, val id: Long, val fans: Long = 0, val picture: String = "")
 
@@ -42,6 +45,8 @@ enum class StreamFail {
     BLOCKED,
     /** Ce titre-là n'est pas lisible : retiré, privé, limité. */
     GONE,
+    /** YouTube a mal répondu : le même essai peut passer. */
+    FLAKY,
     /** Pas de réseau. */
     OFFLINE,
 }

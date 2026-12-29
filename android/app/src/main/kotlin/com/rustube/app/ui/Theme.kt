@@ -124,7 +124,7 @@ fun FlameTap(lit: Boolean, size: Dp = 44.dp, onClick: () -> Unit) =
 @Composable
 fun MainButton(text: String, modifier: Modifier = Modifier, glyph: Glyph? = null, onClick: () -> Unit) {
     Row(
-        modifier.heightIn(min = 46.dp).clip(RoundedCornerShape(10.dp)).background(Flame).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 18.dp, vertical = 10.dp),
+        modifier.heightIn(min = 46.dp).clip(RoundedCornerShape(6.dp)).background(Flame).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
         if (glyph != null) {
@@ -139,7 +139,7 @@ fun MainButton(text: String, modifier: Modifier = Modifier, glyph: Glyph? = null
 @Composable
 fun PlainButton(text: String, modifier: Modifier = Modifier, glyph: Glyph? = null, on: Boolean = false, onClick: () -> Unit) {
     Row(
-        modifier.heightIn(min = 46.dp).clip(RoundedCornerShape(10.dp)).background(Slab).border(1.dp, if (on) Bone else Edge, RoundedCornerShape(10.dp))
+        modifier.heightIn(min = 46.dp).clip(RoundedCornerShape(6.dp)).background(Slab).border(1.dp, if (on) Bone else Edge, RoundedCornerShape(6.dp))
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {

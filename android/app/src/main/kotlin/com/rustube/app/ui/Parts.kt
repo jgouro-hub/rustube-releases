@@ -69,7 +69,7 @@ import kotlinx.coroutines.delay
 
 /** La pochette d'un morceau, carrée ; un disque tant qu'on ne la connaît pas. */
 @Composable
-fun Cover(env: Env, item: Item, modifier: Modifier, big: Boolean = false, corner: Dp = 6.dp) {
+fun Cover(env: Env, item: Item, modifier: Modifier, big: Boolean = false, corner: Dp = 3.dp) {
     val video = env.g.repo.complete(item).video
     Box(modifier.clip(RoundedCornerShape(corner)).background(Slab), contentAlignment = Alignment.Center) {
         Icon(Glyph.DISC, Edge, if (big) 96.dp else 24.dp)
@@ -82,7 +82,7 @@ fun Cover(env: Env, item: Item, modifier: Modifier, big: Boolean = false, corner
 
 /** Le carré d'un morceau dans une liste : la photo de son artiste, sinon sa pochette. */
 @Composable
-fun Face(env: Env, item: Item, modifier: Modifier, corner: Dp = 6.dp, artist: String = Keys.splitArtists(item.artist).firstOrNull() ?: "") {
+fun Face(env: Env, item: Item, modifier: Modifier, corner: Dp = 3.dp, artist: String = Keys.splitArtists(item.artist).firstOrNull() ?: "") {
     val all by env.g.faces.known.collectAsStateWithLifecycle()
     val photo = all[Keys.norm(artist)]
     // une ligne qui ne fait que passer pendant qu'on défile ne demande rien
@@ -168,7 +168,7 @@ fun PartStrip(outline: Outline, now: Int, onPick: (Part) -> Unit) {
             val here = i == now
             val light by animateFloatAsState(if (here) 1f else 0.42f, tween(350), label = "partie")
             BoxWithConstraints(
-                Modifier.weight((p.to - p.from).coerceAtLeast(0.004f)).fillMaxHeight().clip(RoundedCornerShape(4.dp))
+                Modifier.weight((p.to - p.from).coerceAtLeast(0.004f)).fillMaxHeight().clip(RoundedCornerShape(2.dp))
                     .background(partColor(p.kind).copy(alpha = light)).clickable { onPick(p) }.semantics { contentDescription = p.kind.label },
                 contentAlignment = Alignment.CenterStart,
             ) {

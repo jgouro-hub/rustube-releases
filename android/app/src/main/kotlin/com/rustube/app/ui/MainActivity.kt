@@ -60,6 +60,7 @@ import com.rustube.app.sync.Auth
 import com.rustube.core.Item
 import com.rustube.core.Library
 import com.rustube.core.Refused
+import com.rustube.core.Release
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -76,6 +77,7 @@ sealed interface Screen {
     data class PlaylistPage(val id: String) : Screen
     data class Card(val item: Item) : Screen
     data class Artist(val name: String) : Screen
+    data class Disc(val release: Release, val artist: String) : Screen
     data class Genre(val name: String) : Screen
     data object Player : Screen
     data object Account : Screen
@@ -220,7 +222,7 @@ private fun Root(g: Graph, link: PlayerLink) {
     LaunchedEffect(play.queue, play.index, play.playing) { if (play.playing) g.waves.play(play.queue.drop(play.index).take(3)) }
 
     // ces pages commencent par une image qui monte jusqu'en haut de l'écran
-    val tall = screen is Screen.Card || screen is Screen.Artist || screen is Screen.Genre || screen is Screen.PlaylistPage || screen == Screen.Player && play.current != null
+    val tall = screen is Screen.Card || screen is Screen.Artist || screen is Screen.Disc || screen is Screen.Genre || screen is Screen.PlaylistPage || screen == Screen.Player && play.current != null
     val around = if (tall) WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom) else WindowInsets.safeDrawing
     val whole = screen == Screen.Player || screen == Screen.Selecta
     val side = lying()
@@ -238,6 +240,7 @@ private fun Root(g: Graph, link: PlayerLink) {
                     is Screen.PlaylistPage -> PlaylistScreen(env, lib, play, screen.id)
                     is Screen.Card -> CardScreen(env, lib, play, screen.item)
                     is Screen.Artist -> ArtistScreen(env, lib, play, screen.name)
+                    is Screen.Disc -> DiscScreen(env, lib, play, screen.release, screen.artist)
                     is Screen.Genre -> GenreScreen(env, lib, play, screen.name)
                     Screen.Player -> PlayerScreen(env, lib, play)
                     Screen.Account -> AccountScreen(env)
@@ -256,7 +259,7 @@ private fun Root(g: Graph, link: PlayerLink) {
 @Composable
 private fun Banner(text: String, strong: Boolean, onClose: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp).clip(RoundedCornerShape(10.dp)).background(if (strong) Flame else Slab).clickable(onClick = onClose).padding(12.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp).clip(RoundedCornerShape(6.dp)).background(if (strong) Flame else Slab).clickable(onClick = onClose).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, Modifier.weight(1f), color = if (strong) OnFlame else Bone, fontSize = 14.sp)

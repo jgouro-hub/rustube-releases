@@ -1,17 +1,31 @@
 package com.rustube.net
 
+import com.rustube.core.Release
 import com.rustube.core.Song
 import com.rustube.core.ytm.Ytm
 import java.io.IOException
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
-/** YouTube Music : la recherche de titres et la radio d'un titre. Appels bloquants. */
+/** YouTube Music : la recherche de titres, la radio d'un titre et les sorties d'un artiste. Appels bloquants. */
 class YtMusic(private val client: OkHttpClient, private val base: String = "https://music.youtube.com") {
     fun search(query: String): List<Song> = Ytm.parseSongs(post("search", Ytm.searchBody(query)))
 
     /** Ce qui s'écoute avec ce titre ; le titre lui-même est en général le premier. */
     fun radio(videoId: String): List<Song> = Ytm.parseRadio(post("next", Ytm.radioBody(videoId)))
+
+    /** Les albums, singles et EP de l'artiste qui porte ce nom ; vide s'il n'est pas sur YouTube Music. */
+    fun releases(artist: String): List<Release> {
+        val id = Ytm.parseArtist(post("search", Ytm.artistBody(artist)), artist) ?: return emptyList()
+        val (first, more) = Ytm.parseReleases(post("browse", Ytm.browseBody(id)))
+        // un rayon qui ne répond pas laisse au moins ses premières sorties
+        val rest = more.flatMap { m -> try { Ytm.parseCards(post("browse", Ytm.browseBody(m.id, m.params)), m.album) } catch (_: IOException) { emptyList() } }
+        return (first + rest).distinctBy { it.id }
+    }
+
+    /** Les titres d'une sortie, dans l'ordre. `who` : son artiste, que la page ne répète pas toujours. */
+    fun songs(release: Release, who: String): List<Song> =
+        Ytm.parseSongs(post("browse", Ytm.browseBody(release.id))).map { if (it.artist.isBlank()) it.copy(artist = who) else it }
 
     private fun post(endpoint: String, body: String): String {
         val request = Request.Builder()

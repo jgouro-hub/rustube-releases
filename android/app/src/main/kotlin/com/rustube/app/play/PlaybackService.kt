@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.PowerManager
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -15,9 +16,12 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
@@ -27,9 +31,11 @@ import com.rustube.app.graph
 import com.rustube.app.ui.MainActivity
 import com.rustube.core.Follow
 import com.rustube.core.Item
+import com.rustube.core.Retry
 import com.rustube.core.StreamFail
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -77,6 +83,8 @@ object Media {
 object PlayNotes {
     /** Phrase à montrer quand un morceau ne passe pas ; vide sinon. */
     val error = MutableStateFlow("")
+    /** Un morceau n'est pas parti, il va être redemandé. */
+    val retrying = MutableStateFlow(false)
 }
 
 /**
@@ -94,7 +102,16 @@ class PlaybackService : MediaSessionService() {
     private var asked = ""
     /** Morceau en cours déjà compté comme écouté. */
     private var heard = ""
+    /** Morceaux passés d'affilée sans rien jouer. */
     private var failures = 0
+    /** Essais déjà refaits pour le morceau en cours. */
+    private var tries = 0
+    /** Tours de [watch] joués sans arrêt. */
+    private var steady = 0
+    private var retry: Job? = null
+    private val awake by lazy {
+        getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "rustube:essai").apply { setReferenceCounted(false) }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -106,7 +123,7 @@ class PlaybackService : MediaSessionService() {
             if (spec.uri.scheme == Locator.SCHEME) spec.withUri(g.locator.stream(g.locator.item(spec.uri))) else spec
         }
         player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(resolving))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(resolving).setLoadErrorHandlingPolicy(patience))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -115,6 +132,14 @@ class PlaybackService : MediaSessionService() {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         session = MediaSession.Builder(this, player).setSessionActivity(open).setCallback(callback).build()
         scope.launch { watch() }
+    }
+
+    /** Un refus revient tout de suite ici, pour que [Retry] décide seul ; les petites coupures restent au lecteur. */
+    private val patience = object : DefaultLoadErrorHandlingPolicy() {
+        override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
+            val ours = generateSequence(info.exception as Throwable?) { it.cause }.take(10).any { it is PlayFailed || it is HttpDataSource.InvalidResponseCodeException }
+            return if (ours) C.TIME_UNSET else super.getRetryDelayMsFor(info)
+        }
     }
 
     private val callback = object : MediaSession.Callback {
@@ -128,6 +153,8 @@ class PlaybackService : MediaSessionService() {
     private val listener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             heard = ""
+            tries = 0
+            steady = 0
             follow()
         }
 
@@ -140,25 +167,65 @@ class PlaybackService : MediaSessionService() {
             }
         }
 
+        override fun onPlaybackStateChanged(state: Int) {
+            // relancé, par nous ou à la main : l'attente n'a plus lieu d'être
+            if (state != Player.STATE_IDLE) calm()
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (!playWhenReady) calm()
+        }
+
         override fun onPlayerError(error: PlaybackException) {
-            val fail = generateSequence(error as Throwable?) { it.cause }.filterIsInstance<PlayFailed>().firstOrNull()
+            val causes = generateSequence(error as Throwable?) { it.cause }.take(10).toList()
+            val fail = causes.filterIsInstance<PlayFailed>().firstOrNull()
             val current = player.currentMediaItem?.let(Media::item)
             if (fail == null && current != null) {
                 // l'adresse du son a peut-être expiré : on la redemandera au prochain essai
                 val video = current.video.ifEmpty { g.repo.videoOf(current.key) }
                 if (video.isNotEmpty()) g.locator.forget(video)
             }
+            val why = when {
+                fail != null -> fail.why
+                causes.any { it is HttpDataSource.InvalidResponseCodeException } -> StreamFail.FLAKY
+                causes.any { it is HttpDataSource.HttpDataSourceException } -> StreamFail.OFFLINE
+                else -> StreamFail.FLAKY
+            }
+            val step = Retry.next(why, tries, failures, player.hasNextMediaItem())
+            if (step is Retry.Again && player.playWhenReady) {
+                tries++
+                again(step.ms)
+                return
+            }
+            tries = 0
             val what = current?.title?.let { "« $it » : " } ?: ""
             PlayNotes.error.value = what + (fail?.message ?: "la lecture a échoué. Vérifie le réseau.")
-            failures++
-            // YouTube refuse l'appareil, ou plus de réseau : inutile d'essayer les titres suivants
-            val hopeless = fail?.why == StreamFail.BLOCKED || fail?.why == StreamFail.OFFLINE || fail == null
-            if (!hopeless && failures < 3 && player.hasNextMediaItem()) {
+            if (step == Retry.Skip && player.playWhenReady) {
+                failures++
                 player.seekToNextMediaItem()
                 player.prepare()
                 player.play()
             }
         }
+    }
+
+    /** Reprend le même morceau, au même endroit, après un temps. Le téléphone reste éveillé jusque-là. */
+    private fun again(ms: Long) {
+        calm()
+        PlayNotes.retrying.value = true
+        awake.acquire(ms + 5_000)
+        retry = scope.launch {
+            delay(ms)
+            retry = null
+            if (player.playbackState == Player.STATE_IDLE && player.playWhenReady) player.prepare() else calm()
+        }
+    }
+
+    private fun calm() {
+        retry?.cancel()
+        retry = null
+        PlayNotes.retrying.value = false
+        if (awake.isHeld) awake.release()
     }
 
     /** Quand le dernier morceau de la file joue, demande ce qui lui ressemble et l'ajoute à la suite. */
@@ -194,6 +261,9 @@ class PlaybackService : MediaSessionService() {
     private suspend fun watch() {
         while (scope.isActive) {
             delay(3_000)
+            // le morceau tient depuis un moment : il a de nouveau droit à tous ses essais
+            steady = if (player.isPlaying) steady + 1 else 0
+            if (steady >= 5) tries = 0
             val item = player.currentMediaItem ?: continue
             if (!player.isPlaying || item.mediaId == heard) continue
             val total = player.duration.takeIf { it != C.TIME_UNSET } ?: 0
@@ -213,6 +283,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        calm()
         scope.cancel()
         session?.release()
         session = null

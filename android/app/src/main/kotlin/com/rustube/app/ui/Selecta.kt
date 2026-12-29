@@ -242,14 +242,13 @@ private fun Swipe(env: Env, item: Item, modifier: Modifier, onLeft: () -> Unit, 
 /** Un petit choix qui s'allume d'un appui. `color` : celle d'un genre. */
 @Composable
 fun Chip(text: String, on: Boolean, color: Color? = null, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(20.dp)
-    val lit = color ?: Bone
+    val shape = RoundedCornerShape(6.dp)
     Row(
-        Modifier.heightIn(min = 40.dp).clip(shape).background(if (on) lit else Slab).border(1.dp, if (on) lit else Edge, shape).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+        Modifier.heightIn(min = 40.dp).clip(shape).background(if (on) Bone else Slab).border(1.dp, if (on) Bone else Edge, shape).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (color != null) {
-            Box(Modifier.size(9.dp).background(if (on) Crypt else color, CircleShape))
+            Box(Modifier.size(9.dp).background(color, CircleShape))
             Spacer(Modifier.width(8.dp))
         } else if (on) {
             Icon(Glyph.CHECK, Crypt, 16.dp)

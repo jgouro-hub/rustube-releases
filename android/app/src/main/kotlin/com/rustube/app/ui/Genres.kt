@@ -57,7 +57,7 @@ fun genreColor(name: String): Color? {
     return places[name]?.let { Color(Genres.COLORS[it]) }
 }
 
-/** Le genre d'un morceau, dans sa couleur. */
+/** Le genre d'un morceau : un point de sa couleur, et son nom. */
 @Composable
 fun GenreTag(item: Item, modifier: Modifier = Modifier) {
     val name = LocalLibrary.current.genreOf(item)
@@ -65,7 +65,7 @@ fun GenreTag(item: Item, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(7.dp).background(color, CircleShape))
         Spacer(Modifier.width(5.dp))
-        Text(name, color = color, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(name, color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -101,11 +101,11 @@ fun GenreTiles(env: Env, lib: Library) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         for (g in lib.genres) {
             val color = genreColor(g) ?: Muted
-            Row(Modifier.width(158.dp).height(66.dp).clip(RoundedCornerShape(12.dp)).background(lerp(Crypt, color, 0.26f)).clickable { env.open(Screen.Genre(g)) }) {
+            Row(Modifier.width(158.dp).height(66.dp).clip(RoundedCornerShape(12.dp)).background(Slab).clickable { env.open(Screen.Genre(g)) }) {
                 Box(Modifier.width(4.dp).fillMaxHeight().background(color))
                 Column(Modifier.fillMaxHeight().padding(horizontal = 12.dp), verticalArrangement = Arrangement.Center) {
                     Text(g, color = Bone, fontFamily = Sora, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(count(lib.inGenre(g).size), color = Bone.copy(alpha = 0.75f), fontSize = 13.sp)
+                    Text(count(lib.inGenre(g).size), color = Muted, fontSize = 13.sp)
                 }
             }
         }

@@ -98,8 +98,8 @@ private fun rank(t: AudioTrackType?): Int = when (t) {
 
 /** Aucun son utilisable : la bibliothèque range la vraie cause (une coupure par exemple) dans ses erreurs. */
 internal fun noSound(errors: List<Throwable>): StreamUnavailable =
-    errors.map(::explain).firstOrNull { it.why != StreamFail.GONE }
-        ?: StreamUnavailable(StreamFail.GONE, "Aucun son lisible pour ce titre.")
+    errors.map(::explain).firstOrNull { it.why != StreamFail.FLAKY }
+        ?: StreamUnavailable(StreamFail.FLAKY, "Aucun son lisible pour ce titre.")
 
 /** Une erreur de la bibliothèque, en clair. */
 internal fun explain(e: Throwable): StreamUnavailable {
@@ -121,8 +121,9 @@ internal fun explain(e: Throwable): StreamUnavailable {
         says("your age", "age-restricted", "inappropriate") -> gone(ADULTS)
         says("is private", "private video") -> gone(PRIVATE)
         says("not a bot", "LOGIN_REQUIRED", "captcha") -> blocked()
-        chain.any { it is ContentNotAvailableException } -> gone("Ce titre n'est plus disponible sur YouTube.")
-        else -> gone("YouTube n'a pas envoyé ce titre.")
+        // « The page needs to be reloaded » : le même essai passe souvent
+        chain.any { it is ContentNotAvailableException } && !says("reloaded", "try again") -> gone("Ce titre n'est plus disponible sur YouTube.")
+        else -> StreamUnavailable(StreamFail.FLAKY, "YouTube n'a pas envoyé ce titre.")
     }
 }
 
