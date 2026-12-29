@@ -54,7 +54,7 @@ object Ytm {
         val columns = (item["flexColumns"] as? JsonArray) ?: return@mapNotNull null
         fun column(i: Int) = runs(columns.getOrNull(i)["musicResponsiveListItemFlexColumnRenderer"]["text"]).joinToString("")
         // « artiste • album • 3:28 »
-        val about = column(1).split(DOT)
+        val about = names(runs(columns.getOrNull(1)["musicResponsiveListItemFlexColumnRenderer"]["text"])).joinToString("").split(DOT)
         // la page d'un album met la durée dans une colonne à part
         val side = runs((item["fixedColumns"] as? JsonArray)?.firstOrNull()["musicResponsiveListItemFixedColumnRenderer"]["text"]).joinToString("")
         Song(id, artist = about.first(), title = column(0), duration = (about.last().takeIf(::isDuration) ?: side.takeIf(::isDuration)).orEmpty())
@@ -66,6 +66,19 @@ object Ytm {
         val title = runs((item["flexColumns"] as? JsonArray)?.firstOrNull()["musicResponsiveListItemFlexColumnRenderer"]["text"]).joinToString("")
         id.takeIf { Keys.norm(title) == Keys.norm(name) }
     }
+
+    /** Dans la page d'un artiste, la liste de tous ses titres ; `null` s'il en a trop peu pour qu'il y en ait une. */
+    fun parseAllSongs(json: String): String? = collect(json, "musicShelfRenderer").firstNotNullOfOrNull { s ->
+        s["bottomEndpoint"]["browseEndpoint"]["browseId"].str()?.takeIf { it.startsWith("VL") }
+    }
+
+    /** Les quelques titres que la page d'un artiste montre d'elle-même. */
+    fun parseTopSongs(json: String): List<Song> = collect(json, "musicShelfRenderer").flatMap { parseSongs(it.toString()) }
+
+    /** Ce qui donne la page suivante d'une longue liste ; `null` à la dernière. */
+    fun parseNext(json: String): String? = collect(json, "continuationItemRenderer").firstNotNullOfOrNull { it["continuationEndpoint"]["continuationCommand"]["token"].str() }
+
+    fun nextBody(token: String, lang: String = "fr"): String = body(lang) { put("continuation", token) }
 
     /** La suite d'un rayon de sorties. */
     data class More(val id: String, val params: String, val album: Boolean)
@@ -100,7 +113,7 @@ object Ytm {
         if (item["unplayableText"] != null) return@mapNotNull null
         val id = item["videoId"].str() ?: return@mapNotNull null
         // « A », « , », « B », « et », « C », « • », « album », « • », « 2013 »
-        val artist = runs(item["longBylineText"]).takeWhile { it.trim() != "•" }.joinToString("").substringBefore(DOT)
+        val artist = names(runs(item["longBylineText"]).takeWhile { it.trim() != "•" }).joinToString("").substringBefore(DOT)
         Song(id, artist, title = runs(item["title"]).joinToString(""), duration = runs(item["lengthText"]).joinToString(""))
     }.filter { it.title.isNotEmpty() }
 
@@ -116,6 +129,9 @@ object Ytm {
     }.toString()
 
     private fun runs(text: JsonElement?): List<String> = text["runs"].items().mapNotNull { it["text"].str() }
+
+    /** « A », « et », « B » : deux artistes, écrits « A, B » comme dans les fichiers du PC. Un nom de groupe tient en un seul morceau. */
+    private fun names(l: List<String>) = l.map { if (it == " et " || it == " & " || it == " and ") ", " else it }
 
     private fun isDuration(s: String) = ':' in s && s.all { it in '0'..'9' || it == ':' }
 

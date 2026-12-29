@@ -33,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +54,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rustube.app.play.PlayNotes
 import com.rustube.app.play.PlayState
 import com.rustube.core.Item
 import com.rustube.core.Library
@@ -71,6 +74,10 @@ fun SelectaScreen(env: Env, lib: Library, play: PlayState) {
     val item = play.current
     StayAwake(true)
     HideBars()
+    val quick by PlayNotes.quick.collectAsStateWithLifecycle()
+    // le choix se retient ; hors de cette page, les morceaux se jouent en entier
+    LaunchedEffect(Unit) { if (env.g.repo.quick) PlayNotes.quick.value = true }
+    DisposableEffect(Unit) { onDispose { if (env.stack.lastOrNull() != Screen.Selecta) PlayNotes.quick.value = false } }
     if (item == null) {
         Column(Modifier.fillMaxSize().background(Color.Black)) {
             Header(env, "Selecta")
@@ -81,7 +88,8 @@ fun SelectaScreen(env: Env, lib: Library, play: PlayState) {
     val lit = lib.isLit(item)
     val genre = lib.genreOf(item)
     val outline = outline(env, item)
-    var creating by remember { mutableStateOf(false) }
+    // le morceau pour lequel on crée une playlist : il peut changer pendant qu'on écrit son nom
+    var creating by remember { mutableStateOf<Item?>(null) }
     val full = env.g.repo.complete(item)
 
     /** Au suivant ; celui-ci ne reviendra plus dans « À trier ». */
@@ -90,8 +98,17 @@ fun SelectaScreen(env: Env, lib: Library, play: PlayState) {
         env.link.next()
     }
 
+    val pace: @Composable () -> Unit = {
+        Chip("Rapide", quick) {
+            env.g.repo.quick = !quick
+            PlayNotes.quick.value = !quick
+            env.note(if (quick) "Morceaux en entier." else "Écoute rapide : 30 secondes autour du drop, puis le suivant.")
+        }
+    }
     val head: @Composable () -> Unit = {
         Header(env, "Selecta") {
+            pace()
+            Spacer(Modifier.width(10.dp))
             val left = play.queue.size - play.index - 1
             Hint(if (left > 0) "encore $left" else "la suite arrive", Modifier.padding(end = 8.dp))
             WishTap(env, lib, item)
@@ -121,7 +138,7 @@ fun SelectaScreen(env: Env, lib: Library, play: PlayState) {
                     else env.act("Ajouté à « ${p.name} ».") { env.g.repo.addToPlaylist(p.id, full) }
                 }
             }
-            Chip("+ Playlist", false) { creating = true }
+            Chip("+ Playlist", false) { creating = full }
         }
         // couché, une seule ligne qui défile : la hauteur va à l'onde et aux boutons
         if (low) Row(m.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -153,6 +170,8 @@ fun SelectaScreen(env: Env, lib: Library, play: PlayState) {
                     if (lib.genres.isEmpty()) head()
                     else Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconTap(Glyph.BACK, "Retour", Bone) { env.back() }
+                        pace()
+                        Spacer(Modifier.width(8.dp))
                         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { GenreChips(env, lib, full) }
                         WishTap(env, lib, item)
                     }
@@ -180,9 +199,10 @@ fun SelectaScreen(env: Env, lib: Library, play: PlayState) {
             }
         }
     }
-    if (creating) NameDialog(lib, "Créer et ajouter", genre, onClose = { creating = false }) { name, dir ->
-        env.act("Playlist créée, morceau ajouté.") { env.g.repo.addToPlaylist(env.g.repo.createPlaylist(name, dir), full) }
-        creating = false
+    creating?.let { chosen -> NameDialog(lib, "Créer et ajouter", lib.genreOf(chosen), onClose = { creating = null }) { name, dir ->
+        env.act("Playlist créée, « ${chosen.title} » ajouté.") { env.g.repo.addToPlaylist(env.g.repo.createPlaylist(name, dir), chosen) }
+        creating = null
+    }
     }
 }
 

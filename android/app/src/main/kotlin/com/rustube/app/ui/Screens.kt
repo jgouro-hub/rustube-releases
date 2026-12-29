@@ -49,6 +49,7 @@ import com.rustube.app.play.Media
 import com.rustube.app.play.PlayState
 import com.rustube.core.Item
 import com.rustube.core.Library
+import com.rustube.core.Recents
 import com.rustube.core.Neighbor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -111,6 +112,7 @@ fun HomeScreen(env: Env, lib: Library, play: PlayState) {
             }
             GenreTiles(env, lib)
             WaitingCard(env, lib)
+            Replay(env, lib)
         }
     }
     val sorting: @Composable () -> Unit = {
@@ -133,6 +135,40 @@ fun HomeScreen(env: Env, lib: Library, play: PlayState) {
         Column(Modifier.weight(0.4f).fillMaxHeight().verticalScroll(rememberScrollState())) { head() }
         Tracks(env, lib, play, sort, Modifier.weight(0.6f), top = sorting, extra = extra)
     } else Tracks(env, lib, play, sort, top = { Column { head(); sorting() } }, extra = extra)
+}
+
+/** Repartir en écoute : les playlists qui servent, puis les derniers morceaux joués ici. */
+@Composable
+private fun Replay(env: Env, lib: Library) {
+    val songs by env.g.repo.played.collectAsStateWithLifecycle()
+    val when_ by env.g.repo.playedLists.collectAsStateWithLifecycle()
+    val lists = remember(lib, when_) { Recents.lists(lib.playlists, when_).take(8) }
+    if (lists.isNotEmpty()) {
+        Title("Playlists récentes", Modifier.padding(start = 14.dp, top = 12.dp), small = true)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (p in lists) Square(env, p.tracks.first(), p.name, count(p.tracks.size), { env.open(Screen.PlaylistPage(p.id)) }) { env.play(p.tracks); env.g.repo.noteList(p.id) }
+        }
+    }
+    if (songs.isNotEmpty()) {
+        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Title("Derniers joués", Modifier.weight(1f), small = true)
+            PlainButton("Tout réécouter", glyph = Glyph.PLAY) { env.play(songs) }
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            songs.take(15).forEachIndexed { i, s -> Square(env, s, s.title, s.artist, { env.open(Screen.Card(s)) }) { env.play(songs, i) } }
+        }
+    }
+}
+
+/** Une pochette et ses deux lignes : un appui l'ouvre, son icône la lance. */
+@Composable
+private fun Square(env: Env, item: Item, title: String, under: String, onOpen: () -> Unit, onPlay: () -> Unit) = Column(Modifier.width(112.dp).clickable(onClick = onOpen)) {
+    Box(Modifier.size(112.dp)) {
+        Cover(env, item, Modifier.size(112.dp), corner = 4.dp)
+        Box(Modifier.align(Alignment.BottomEnd).padding(6.dp)) { IconTap(Glyph.PLAY, "Écouter $title", Bone, androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f), size = 40.dp, icon = 22.dp) { onPlay() } }
+    }
+    Text(title, Modifier.padding(top = 6.dp), color = Bone, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    if (under.isNotEmpty()) Text(under, color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 /** Une nouvelle version : rien à voir tant qu'il n'y en a pas. */
@@ -249,8 +285,8 @@ fun PlaylistScreen(env: Env, lib: Library, play: PlayState, id: String) {
                 hero?.invoke()
                 if (p.tracks.isEmpty()) Hint("Ajoute des morceaux depuis leur fiche ou depuis Selecta.", Modifier.padding(14.dp))
                 else Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MainButton("Écouter", Modifier.weight(1f), Glyph.PLAY) { env.play(p.tracks) }
-                    PlainButton("Selecta", Modifier.weight(1f), Glyph.FLAME) { env.play(p.tracks); env.open(Screen.Selecta) }
+                    MainButton("Écouter", Modifier.weight(1f), Glyph.PLAY) { env.play(p.tracks); env.g.repo.noteList(p.id) }
+                    PlainButton("Selecta", Modifier.weight(1f), Glyph.FLAME) { env.play(p.tracks); env.g.repo.noteList(p.id); env.open(Screen.Selecta) }
                 }
             }
         }, extra = { item ->
@@ -283,10 +319,10 @@ fun CardScreen(env: Env, lib: Library, play: PlayState, item: Item) {
                 if (play.current?.key == item.key) WaveBar(env, play, item, 60.dp)
                 else {
                     val o = outline(env, full)
-                    Wave(o, Modifier.fillMaxWidth().height(60.dp).clickable { env.play(listOf(item)) }) { 0f }
+                    Wave(o, Modifier.fillMaxWidth().height(60.dp)) { 0f }
                     if (o != null && o.parts.isNotEmpty()) {
                         Spacer(Modifier.height(4.dp))
-                        PartStrip(o, -1) { env.play(listOf(item)) }
+                        PartStrip(o, -1) { }
                     }
                 }
                 if (item.duration.isNotEmpty()) Hint(item.duration, Modifier.padding(top = 6.dp))
@@ -408,6 +444,7 @@ fun ArtistScreen(env: Env, lib: Library, play: PlayState, name: String) {
                     }
                     Spacer(Modifier.height(16.dp))
                 }
+                WholeArtist(env, lib, name)
                 Releases(env, name)
                 Title("Artistes proches", small = true)
                 when {
@@ -473,8 +510,8 @@ fun PlayerScreen(env: Env, lib: Library, play: PlayState) {
                 }
             }
             itemsIndexed(play.queue) { i, q ->
-                Row(Modifier.fillMaxWidth().clickable { env.link.jump(i) }.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Face(env, q, Modifier.size(40.dp))
+                Row(Modifier.fillMaxWidth().clickable { env.open(Screen.Card(q)) }.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PlayFace(env, q, i == play.index, 44.dp) { env.link.jump(i) }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                         Text(q.title, color = if (i == play.index) Flame else Bone, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

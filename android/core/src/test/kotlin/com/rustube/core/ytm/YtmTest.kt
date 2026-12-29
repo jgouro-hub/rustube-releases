@@ -19,7 +19,7 @@ class YtmTest {
         val l = Ytm.parseSongs(sample("recherche.json"))
         assertEquals(20, l.size)
         assertEquals(Song("wU26xVT_vBU", "Daft Punk", "One More Time (Radio Edit)", "5:21"), l[0])
-        assertEquals(Song("4D7u5KF7SP8", "Daft Punk, Pharrell Williams et Nile Rodgers", "Get Lucky (feat. Pharrell Williams and Nile Rodgers)", "6:10"), l[8])
+        assertEquals(Song("4D7u5KF7SP8", "Daft Punk, Pharrell Williams, Nile Rodgers", "Get Lucky (feat. Pharrell Williams and Nile Rodgers)", "6:10"), l[8])
         assertTrue(l.all { Ytm.validVideoId(it.id) && it.artist.isNotEmpty() && it.duration.isNotEmpty() })
     }
 
@@ -28,7 +28,7 @@ class YtmTest {
         val l = Ytm.parseRadio(sample("radio.json"))
         assertEquals(50, l.size)
         assertEquals(Song("wU26xVT_vBU", "Daft Punk", "One More Time (Radio Edit)", "5:21"), l[0])
-        assertEquals("Daft Punk, Pharrell Williams et Nile Rodgers", l[12].artist)
+        assertEquals("Daft Punk, Pharrell Williams, Nile Rodgers", l[12].artist)
         assertEquals(Song("3Ngzk9h247I", "Oliver Cheatham", "Get Down Saturday Night (Special Extended Version)", "7:35"), l[49])
     }
 
@@ -49,7 +49,7 @@ class YtmTest {
         assertEquals(
             listOf(
                 Song("aaaaaaaaaaa", "Simon & Garfunkel", "Cecilia", "2:55"),
-                Song("bbbbbbbbbbb", "A & B, C", "Version son", "1:02:03"),
+                Song("bbbbbbbbbbb", "A, B, C", "Version son", "1:02:03"),
                 Song("ddddddddddd", "", "Ni artiste ni durée"),
             ),
             Ytm.parseRadio(sample("radio-cas.json")),
@@ -83,10 +83,23 @@ class YtmTest {
     }
 
     @Test
+    fun `tous les titres d'un artiste, page après page`() {
+        val row = """{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"uo6q8FmN2qs"},"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Waves"}]}}}]}}"""
+        val page = """{"a":[{"musicShelfRenderer":{"bottomEndpoint":{"browseEndpoint":{"browseId":"VLOLAK5uy_abc"}},"contents":[$row]}},{"musicCarouselShelfRenderer":{}}]}"""
+        assertEquals("VLOLAK5uy_abc", Ytm.parseAllSongs(page))
+        assertEquals(listOf("Waves"), Ytm.parseTopSongs(page).map { it.title })
+        assertEquals("suite", Ytm.parseNext("""{"c":[$row,{"continuationItemRenderer":{"continuationEndpoint":{"continuationCommand":{"token":"suite"}}}}]}"""))
+        assertEquals(null, Ytm.parseNext(page))
+        assertEquals("suite", Json.parseToJsonElement(Ytm.nextBody("suite"))["continuation"].str())
+    }
+
+    @Test
     fun `une réponse illisible donne une liste vide`() {
         for (g in garbage) {
             assertEquals(emptyList<Release>() to emptyList<Ytm.More>(), Ytm.parseReleases(g))
             assertEquals(null, Ytm.parseArtist(g, "x"))
+            assertEquals(null, Ytm.parseAllSongs(g))
+            assertEquals(null, Ytm.parseNext(g))
             assertEquals(emptyList<Song>(), Ytm.parseSongs(g))
             assertEquals(emptyList<Song>(), Ytm.parseRadio(g))
             assertEquals(emptyList<Neighbor>(), DeezerParse.artists(g))

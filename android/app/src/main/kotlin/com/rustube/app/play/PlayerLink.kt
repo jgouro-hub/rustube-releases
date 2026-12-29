@@ -105,7 +105,7 @@ class PlayerLink(context: Context, private val locator: Locator) {
 
     fun next() = link { c -> if (c.hasNextMediaItem()) c.seekToNextMediaItem() }
 
-    fun previous() = link { c -> if (c.currentPosition > 4_000 || !c.hasPreviousMediaItem()) c.seekTo(0) else c.seekToPreviousMediaItem() }
+    fun previous() = link { c -> if (c.currentPosition > 4_000 && !PlayNotes.quick.value || !c.hasPreviousMediaItem()) c.seekTo(0) else c.seekToPreviousMediaItem() }
 
     fun jump(index: Int) = link { c ->
         if (index in 0 until c.mediaItemCount) {

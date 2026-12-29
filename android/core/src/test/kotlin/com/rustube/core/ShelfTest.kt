@@ -35,6 +35,9 @@ class ShelfTest {
         val it = Item("FKY, Vinka", "Zone", "dQw4w9WgXcQ")
         add(e.wish(known, it, ""))
         assertEquals(null, e.wish(known, it, ""))
+        // tout FKY : ses duos restent dans son dossier
+        add(e.wish(known, it, "", "FKY"))
+        assertEquals("FKY", known.getValue(RecKey(Kinds.WISH, it.key)).text("of"))
         val l = Library(known)
         assertEquals(listOf("bass house", "Tribe"), l.genres)
         assertEquals(listOf("Tribe", "bass house", ""), listOf(l.genreOf(it), l.genreOf(Item("FKY", "Ailleurs")), l.genreOf(Item("Habstrakt", "x"))))

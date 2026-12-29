@@ -30,9 +30,11 @@ import com.rustube.app.Graph
 import com.rustube.app.graph
 import com.rustube.app.ui.MainActivity
 import com.rustube.core.Follow
+import com.rustube.core.Durations
 import com.rustube.core.Item
 import com.rustube.core.Retry
 import com.rustube.core.StreamFail
+import com.rustube.core.Taste
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -40,6 +42,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -85,6 +88,8 @@ object PlayNotes {
     val error = MutableStateFlow("")
     /** Un morceau n'est pas parti, il va être redemandé. */
     val retrying = MutableStateFlow(false)
+    /** Écoute rapide : trente secondes de chaque morceau, autour de son drop. */
+    val quick = MutableStateFlow(false)
 }
 
 /**
@@ -109,6 +114,11 @@ class PlaybackService : MediaSessionService() {
     /** Tours de [watch] joués sans arrêt. */
     private var steady = 0
     private var retry: Job? = null
+    /** Écoute rapide : l'extrait du morceau en cours est choisi ; où il a commencé (0 : morceau entier), où il finit. */
+    private var aimed = false
+    private var from = 0L
+    private var since = 0L
+    private var until = 0L
     private val awake by lazy {
         getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "rustube:essai").apply { setReferenceCounted(false) }
     }
@@ -132,6 +142,16 @@ class PlaybackService : MediaSessionService() {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         session = MediaSession.Builder(this, player).setSessionActivity(open).setCallback(callback).build()
         scope.launch { watch() }
+        scope.launch {
+            PlayNotes.quick.collectLatest { on ->
+                aimed = false
+                player.volume = 1f
+                if (on) while (true) {
+                    skim()
+                    delay(100)
+                }
+            }
+        }
     }
 
     /** Un refus revient tout de suite ici, pour que [Retry] décide seul ; les petites coupures restent au lecteur. */
@@ -155,7 +175,18 @@ class PlaybackService : MediaSessionService() {
             heard = ""
             tries = 0
             steady = 0
+            aimed = false
+            from = 0
             follow()
+            if (PlayNotes.quick.value) skim()
+        }
+
+        override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
+            // on a choisi un autre endroit : trente secondes à partir de là
+            if (reason == Player.DISCONTINUITY_REASON_SEEK && aimed && old.mediaItemIndex == new.mediaItemIndex) {
+                since = new.positionMs
+                until = new.positionMs + Taste.LENGTH
+            }
         }
 
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) = follow()
@@ -207,6 +238,37 @@ class PlaybackService : MediaSessionService() {
                 player.play()
             }
         }
+    }
+
+    /** Un pas de l'écoute rapide : se placer avant le drop, puis passer au suivant quand l'extrait est fini. */
+    private fun skim() {
+        val item = player.currentMediaItem?.let(Media::item) ?: return
+        val pos = player.currentPosition
+        if (!aimed) {
+            val total = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: (Durations.seconds(item.duration) * 1000)
+            // durée pas encore connue : elle arrive avec le son
+            if (total <= 0) return
+            val start = Taste.start(total, g.waves.known.value[item.key]?.nextDrop(0f)?.from)
+            aimed = true
+            since = pos
+            until = pos + Taste.LENGTH
+            // déjà plus loin : on garde sa place
+            if (pos < start) {
+                from = start
+                player.seekTo(start)
+            }
+            prepareNext()
+            return
+        }
+        val more = player.hasNextMediaItem()
+        player.volume = Taste.volume(pos, since, until, more)
+        if (more && player.isPlaying && pos >= until) player.seekToNextMediaItem()
+    }
+
+    /** Les ondes des suivants, pour connaître leur drop avant d'y arriver ; même écran éteint. */
+    private fun prepareNext() {
+        val at = player.currentMediaItemIndex
+        g.waves.play((at until minOf(at + 3, player.mediaItemCount)).map { Media.item(player.getMediaItemAt(it)) })
     }
 
     /** Reprend le même morceau, au même endroit, après un temps. Le téléphone reste éveillé jusque-là. */
@@ -267,8 +329,10 @@ class PlaybackService : MediaSessionService() {
             val item = player.currentMediaItem ?: continue
             if (!player.isPlaying || item.mediaId == heard) continue
             val total = player.duration.takeIf { it != C.TIME_UNSET } ?: 0
-            if (Follow.heard(player.currentPosition, total)) {
+            // un extrait compte à partir de son début, pas de celui du morceau
+            if (Follow.heard(player.currentPosition - from, total)) {
                 heard = item.mediaId
+                g.repo.notePlay(Media.item(item))
                 // au passage, on retient la vidéo trouvée pour ce morceau
                 g.repo.markHeard(item.mediaId)
             }

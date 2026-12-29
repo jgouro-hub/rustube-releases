@@ -212,6 +212,8 @@ private fun Root(g: Graph, link: PlayerLink) {
         }
     }
     BackHandler(enabled = stack.size > 1) { env.back() }
+    // l'écoute rapide ne vit que dans Selecta : une appli rouverte ailleurs joue les morceaux en entier
+    LaunchedEffect(Unit) { if (stack.lastOrNull() != Screen.Selecta) com.rustube.app.play.PlayNotes.quick.value = false }
 
     val lib by g.repo.library.collectAsStateWithLifecycle()
     val play by link.state.collectAsStateWithLifecycle()

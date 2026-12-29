@@ -37,6 +37,7 @@ import com.rustube.core.Item
 import com.rustube.core.Library
 import com.rustube.core.Release
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
@@ -130,22 +131,67 @@ fun DiscScreen(env: Env, lib: Library, play: PlayState, r: Release, who: String)
             }
         }, extra = { WishTap(env, lib, it) })
     }
-    if (picking) {
-        var dir by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { picking = false },
-            containerColor = Slab,
-            title = { Text("Télécharger sur le PC", color = Bone) },
-            text = {
-                Column {
+    if (picking) WishDialog(lib, who, "", true, onClose = { picking = false }) { dir -> env.wishAll(lib, left, who, dir); picking = false }
+}
+
+/** Confirme un envoi au PC. `about` : ce qui part ; `ask` : il faut aussi choisir le genre de l'artiste. */
+@Composable
+private fun WishDialog(lib: Library, who: String, about: String, ask: Boolean, onClose: () -> Unit, onDone: (String) -> Unit) {
+    var dir by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onClose,
+        containerColor = Slab,
+        title = { Text("Télécharger sur le PC", color = Bone) },
+        text = {
+            Column {
+                if (about.isNotEmpty()) Hint(about)
+                if (ask) {
+                    if (about.isNotEmpty()) Spacer(Modifier.height(12.dp))
                     Hint("Dans quel genre ranger $who ? Ses prochains sons iront au même endroit.")
                     Spacer(Modifier.height(12.dp))
                     GenrePick(lib, dir) { dir = it }
                 }
-            },
-            confirmButton = { MainButton("Ajouter à la file") { env.wishAll(lib, left, who, dir); picking = false } },
-            dismissButton = { PlainButton("Annuler") { picking = false } },
-        )
+            }
+        },
+        confirmButton = { MainButton("Ajouter à la file") { onDone(dir) } },
+        dismissButton = { PlainButton("Annuler") { onClose() } },
+    )
+}
+
+/** Tous les titres d'un artiste, d'un coup, dans la file de téléchargement du PC. */
+@Composable
+fun WholeArtist(env: Env, lib: Library, name: String) {
+    var looking by remember(name) { mutableStateOf(false) }
+    var found by remember(name) { mutableStateOf<List<Item>?>(null) }
+    var doubt by remember(name) { mutableStateOf(false) }
+    PlainButton(if (looking) "Recherche de tous ses titres…" else "Tout télécharger sur le PC", Modifier.fillMaxWidth(), Glyph.DOWN) {
+        if (!looking) {
+            looking = true
+            env.scope.launch {
+                val all = withContext(Dispatchers.IO) { try { env.g.music.all(name).map { Item.of(it) } } catch (_: Exception) { null } }
+                looking = false
+                val left = all?.filter { !lib.isHad(it) && !lib.isWished(it) }
+                when {
+                    all == null -> env.note("La liste de ses titres n'a pas pu être lue. Vérifie le réseau.")
+                    all.isEmpty() -> env.note("$name est introuvable sur YouTube Music.")
+                    left!!.isEmpty() -> env.note("Tous ses titres sont déjà sur ton PC ou dans la file.")
+                    else -> {
+                        // deux artistes peuvent porter le même nom : les siens doivent s'y retrouver
+                        val own = lib.by(name)
+                        val ids = all.flatMap { listOf(it.key, it.video) }.toSet()
+                        doubt = own.isNotEmpty() && own.none { it.key in ids || env.g.repo.complete(it).video in ids }
+                        found = left
+                    }
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(16.dp))
+    found?.let { l ->
+        val n = if (l.size > 1) "${l.size} titres de $name que tu n'as pas encore." else "Un titre de $name que tu n'as pas encore."
+        val some = " Par exemple : " + l.take(3).joinToString(", ") { it.title } + "."
+        val warn = if (doubt) "\n\nAttention : aucun des titres que tu as de $name n'y figure. C'est peut-être un autre artiste du même nom." else ""
+        WishDialog(lib, name, n + some + warn, lib.genres.isNotEmpty() && lib.homeOf(name).isEmpty(), onClose = { found = null }) { dir -> env.wishAll(lib, l, name, dir); found = null }
     }
 }
 
@@ -156,6 +202,6 @@ private fun Env.wishAll(lib: Library, items: List<Item>, who: String, dir: Strin
     act(if (where.isEmpty()) "$n Ton PC les téléchargera." else "$n Direction $where, sur ton PC.") {
         if (dir.isNotEmpty()) g.repo.setHome(who, dir)
         // un invité garde peut-être son propre genre : l'album, lui, reste ensemble
-        items.map { g.repo.wish(it, where.substringBefore('/').takeIf { _ -> lib.homeOf(it.artist) != where }.orEmpty()) }.any { it }
+        items.map { g.repo.wish(it, where.substringBefore('/').takeIf { _ -> lib.homeOf(it.artist) != where }.orEmpty(), who) }.any { it }
     }
 }

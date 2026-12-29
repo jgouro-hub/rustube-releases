@@ -266,12 +266,12 @@ class Edits(private val me: String, private val now: () -> Long = System::curren
         return Merge.put(old, Kinds.HOME, id, Fields.of("name" to artist, "dir" to dir), now(), me)
     }
 
-    /** Demande un morceau au PC. `dir` : son genre ; vide, le PC suit celui de l'artiste. `null` s'il est déjà demandé là. */
-    fun wish(known: Map<RecKey, Rec>, item: Item, dir: String): Rec? {
+    /** Demande un morceau au PC. `dir` : son genre ; vide, le PC suit celui de l'artiste. `of` : l'artiste demandé en entier, dont les duos restent dans son dossier. `null` s'il est déjà demandé là. */
+    fun wish(known: Map<RecKey, Rec>, item: Item, dir: String, of: String = ""): Rec? {
         if (!VIDEO.matches(item.video)) throw Refused("Ce morceau est introuvable sur YouTube Music.")
         val old = known[RecKey(Kinds.WISH, item.key)]
-        if (old != null && !old.gone && old.text("dir") == dir) return null
-        return Merge.put(old, Kinds.WISH, item.key, Fields.of("artist" to item.artist, "title" to item.title, "video" to item.video, "duration" to item.duration, "dir" to dir), now(), me)
+        if (old != null && !old.gone && old.text("dir") == dir && old.text("of") == of) return null
+        return Merge.put(old, Kinds.WISH, item.key, Fields.of("artist" to item.artist, "title" to item.title, "video" to item.video, "duration" to item.duration, "dir" to dir, "of" to of), now(), me)
     }
 
     /** Demande au PC de ranger un morceau dans ce genre ; `null` si c'est déjà demandé. */

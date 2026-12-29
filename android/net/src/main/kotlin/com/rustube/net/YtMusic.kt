@@ -23,6 +23,27 @@ class YtMusic(private val client: OkHttpClient, private val base: String = "http
         return (first + rest).distinctBy { it.id }
     }
 
+    /** Tous les titres d'un artiste, une fois chacun ; vide s'il n'est pas sur YouTube Music. Plusieurs demandes. */
+    fun all(artist: String): List<Song> {
+        val id = Ytm.parseArtist(post("search", Ytm.artistBody(artist)), artist) ?: return emptyList()
+        val page = post("browse", Ytm.browseBody(id))
+        val list = Ytm.parseAllSongs(page)
+        val out = ArrayList<Song>()
+        if (list != null) {
+            var text: String? = post("browse", Ytm.browseBody(list))
+            var n = 0
+            while (text != null && n++ < PAGES) {
+                out.addAll(Ytm.parseSongs(text))
+                text = Ytm.parseNext(text)?.let { post("browse", Ytm.nextBody(it)) }
+            }
+        } else {
+            // peu de titres, donc pas de liste : ceux de la page, et ceux de ses sorties
+            out.addAll(Ytm.parseTopSongs(page))
+            for (r in Ytm.parseReleases(page).first) out.addAll(try { songs(r, artist) } catch (_: IOException) { emptyList() })
+        }
+        return out.map { if (it.artist.isBlank()) it.copy(artist = artist) else it }.distinctBy { it.key }
+    }
+
     /** Les titres d'une sortie, dans l'ordre. `who` : son artiste, que la page ne répète pas toujours. */
     fun songs(release: Release, who: String): List<Song> =
         Ytm.parseSongs(post("browse", Ytm.browseBody(release.id))).map { if (it.artist.isBlank()) it.copy(artist = who) else it }
@@ -41,6 +62,8 @@ class YtMusic(private val client: OkHttpClient, private val base: String = "http
     }
 
     private companion object {
+        /** Cent titres par page. */
+        const val PAGES = 10
         /** Le même que Rustube sur PC. */
         const val BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:88.0) Gecko/20100101 Firefox/88.0"
     }

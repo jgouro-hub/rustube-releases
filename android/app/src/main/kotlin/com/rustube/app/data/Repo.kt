@@ -55,6 +55,30 @@ class Repo(private val db: Db, private val prefs: SharedPreferences, scope: Coro
         loaded.complete(Unit)
     }
 
+    private val again = MutableStateFlow(com.rustube.core.Recents.read(prefs.getString("joues", "") ?: ""))
+    private val lists = MutableStateFlow(prefs.all.filterKeys { it.startsWith("liste:") }.mapNotNull { (k, v) -> (v as? Long)?.let { k.removePrefix("liste:") to it } }.toMap())
+
+    /** Les derniers morceaux joués sur ce téléphone, le plus récent d'abord. */
+    val played: StateFlow<List<Item>> = again
+    /** Quand chaque playlist a été lue ici pour la dernière fois. */
+    val playedLists: StateFlow<Map<String, Long>> = lists
+
+    fun notePlay(item: Item) {
+        again.value = com.rustube.core.Recents.push(again.value, complete(item), Item::key)
+        prefs.edit().putString("joues", com.rustube.core.Recents.write(again.value)).apply()
+    }
+
+    fun noteList(id: String) {
+        val now = System.currentTimeMillis()
+        lists.value = lists.value + (id to now)
+        prefs.edit().putLong("liste:$id", now).apply()
+    }
+
+    /** Le mode Selecta s'ouvre en écoute rapide. */
+    var quick: Boolean
+        get() = prefs.getBoolean("rapide", false)
+        set(on) = prefs.edit().putBoolean("rapide", on).apply()
+
     /** Attend que la base soit lue. */
     suspend fun ready() = loaded.await()
 
@@ -92,7 +116,7 @@ class Repo(private val db: Db, private val prefs: SharedPreferences, scope: Coro
     suspend fun setHome(artist: String, dir: String) = change { edits.setHome(it, artist, dir) }
 
     /** Met un morceau dans la file de téléchargement du PC. Lève `Refused` sans identifiant YouTube. */
-    suspend fun wish(item: Item, dir: String) = change { edits.wish(it, item, dir) }
+    suspend fun wish(item: Item, dir: String, of: String = "") = change { edits.wish(it, item, dir, of) }
 
     suspend fun move(key: String, dir: String) = change { edits.move(it, key, dir) }
 

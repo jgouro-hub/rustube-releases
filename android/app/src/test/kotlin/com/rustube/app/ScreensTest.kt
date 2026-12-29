@@ -156,6 +156,7 @@ class ScreensTest {
         }
         drawings(g, lib)
         rule.mainClock.autoAdvance = false
+        lib.all.take(4).forEach { g.repo.notePlay(it) }
         shot("accueil") { HomeScreen(env, lib, play) }
         shot("biblio") { ShelfScreen(env, lib, play) }
         shot("recherche") { env.shelf.filter = "pathetik"; ShelfScreen(env, lib, play) }

@@ -24,6 +24,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -159,16 +160,28 @@ fun Title(text: String, modifier: Modifier = Modifier, small: Boolean = false) =
 @Composable
 fun Hint(text: String, modifier: Modifier = Modifier) = Text(text, modifier, color = Muted, fontSize = 14.sp)
 
+/** La pochette d'un morceau et son icône de lecture. `playing` : c'est lui le morceau en cours. */
+@Composable
+fun PlayFace(env: Env, item: Item, playing: Boolean, size: Dp, onPlay: () -> Unit) {
+    val going = playing && env.link.state.collectAsStateWithLifecycle().value.playing
+    Box(
+        Modifier.size(size).clickable(role = Role.Button) { if (playing) env.link.toggle() else onPlay() }.semantics { contentDescription = if (going) "Pause" else "Écouter ${item.title}" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Face(env, item, Modifier.size(size))
+        Box(Modifier.size(size * 0.54f).background(Color.Black.copy(alpha = 0.55f), CircleShape))
+        Icon(if (going) Glyph.PAUSE else Glyph.PLAY, if (playing) Flame else Bone, size * 0.36f)
+    }
+}
+
 /**
- * La ligne d'un morceau. Un appui sur la ligne ouvre sa fiche ; son onde et sa pochette lancent la lecture.
+ * La ligne d'un morceau. Un appui ouvre sa fiche ; seule l'icône de lecture, sur la pochette, le lance ou le met en pause.
  * @param extra un bouton de plus à droite, avant la flamme
  */
 @Composable
 fun TrackRow(env: Env, item: Item, lit: Boolean, playing: Boolean, onOpen: () -> Unit, onPlay: () -> Unit, onFlame: () -> Unit, extra: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(52.dp).clickable(role = Role.Button, onClick = onPlay).semantics { contentDescription = "Écouter ${item.title}" }, contentAlignment = Alignment.Center) {
-            Face(env, item, Modifier.size(52.dp))
-        }
+        PlayFace(env, item, playing, 52.dp, onPlay)
         Spacer(Modifier.width(12.dp))
         val words: @Composable (Modifier) -> Unit = { m ->
             Column(m) {
@@ -181,7 +194,7 @@ fun TrackRow(env: Env, item: Item, lit: Boolean, playing: Boolean, onOpen: () ->
             }
         }
         val wave: @Composable (Modifier) -> Unit = { m ->
-            Wave(outline(env, item), m.clickable(role = Role.Button, onClick = onPlay).padding(vertical = 2.dp).semantics { contentDescription = "Écouter ${item.title}" }, small = true) { if (playing) 1f else 0f }
+            Wave(outline(env, item), m.padding(vertical = 2.dp), small = true) { if (playing) 1f else 0f }
         }
         // la place se partage : l'onde à côté du titre quand la ligne est longue, dessous sinon
         BoxWithConstraints(Modifier.weight(1f)) {
