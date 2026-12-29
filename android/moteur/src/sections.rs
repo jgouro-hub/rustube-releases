@@ -3,6 +3,9 @@
 
 use crate::couplets::{self, Mel, Part};
 
+/// À augmenter quand les sections trouvées changent : celles déjà gardées sont alors refaites.
+pub const VERSION: i64 = 2;
+
 /// Au-delà, c'est un mix : pas de tempo unique.
 const MAX: f32 = 15.0 * 60.0;
 const MIN: f32 = 45.0;
@@ -217,7 +220,8 @@ fn tempo(all: &[f32], low: &[f32], hop: f32) -> Option<(f64, f64)> {
     };
     let lag = |bpm: f64| 60.0 / bpm / hop as f64;
     let zero = acf(0.0).max(1e-9);
-    let mut tries: Vec<(f64, f64)> = (0..240)
+    // jusqu'à 210 : le hardtek et la tribe vont vite
+    let mut tries: Vec<(f64, f64)> = (0..268)
         .map(|i| {
             let bpm = 66.0 * 2f64.powf(i as f64 / 160.0);
             let l = lag(bpm);
@@ -254,7 +258,15 @@ fn tempo(all: &[f32], low: &[f32], hop: f32) -> Option<(f64, f64)> {
         }
         (best.0 / total * (score / top), best.1)
     };
-    let best = kept.into_iter().map(fine).max_by(|a, b| a.0.total_cmp(&b.0))?;
+    let mut best = kept.into_iter().map(fine).max_by(|a, b| a.0.total_cmp(&b.0))?;
+    // les graves battent bien plus fort au double : c'était la moitié du vrai tempo
+    let hit = |b: f64| pulse(low, 1.0 / lag(b)).0;
+    if std::env::var("SECTIONS_DEBUG").is_ok() {
+        eprintln!("graves {:.2} : x2 {:.2} x1.5 {:.2} x1.33 {:.2} x0.5 {:.2}", best.1, hit(best.1 * 2.0) / hit(best.1), hit(best.1 * 1.5) / hit(best.1), hit(best.1 * 4.0 / 3.0) / hit(best.1), hit(best.1 / 2.0) / hit(best.1));
+    }
+    if (75.0..105.0).contains(&best.1) && hit(best.1 * 2.0) > 2.5 * hit(best.1) {
+        best.1 *= 2.0;
+    }
     let beat = lag(best.1);
 
     // la phase : là où tombent les coups, les graves d'abord
@@ -349,7 +361,6 @@ fn analyse(frames: &[[f32; BANDS]], hop: f32, mel: &Mel) -> Option<Shape> {
     }
 
     let new = novelty(&feat);
-    let cuts = cut(&new);
     let of = |v: &[f32], a: usize, b: usize| v[a..b].iter().sum::<f32>() / (b - a).max(1) as f32;
     let top = |v: &[f32]| {
         let mut s = v.to_vec();
@@ -357,15 +368,23 @@ fn analyse(frames: &[[f32; BANDS]], hop: f32, mel: &Mel) -> Option<Shape> {
         s[s.len() * 4 / 5]
     };
     let (tb, tl, tk) = (top(&bass), top(&level), top(&kicks).max(0.01));
+    let body = body(&bass, &level, &high, &kicks);
+    let zones = zones(&body, &new);
+    let mut cuts = vec![0];
+    for z in &zones {
+        cuts.extend(cut(&new[z.a..z.b], z.a == 0, z.b == count).iter().skip(1).map(|c| z.a + c));
+    }
     let segs: Vec<Seg> = cuts
         .windows(2)
         .map(|w| {
             let (a, b) = (w[0], w[1]);
             let q = ((b - a) / 3).max(1);
-            Seg { a, b, bass: of(&bass, a, b) - tb, level: of(&level, a, b) - tl, kick: of(&kicks, a, b) / tk, rise: of(&high, b - q, b) - of(&high, a, a + q) }
+            let full = zones.iter().any(|z| z.full && z.a <= a && b <= z.b);
+            Seg { a, b, full, bass: of(&bass, a, b) - tb, level: of(&level, a, b) - tl, kick: of(&kicks, a, b) / tk, rise: of(&high, b - q, b) - of(&high, a, a + q) }
         })
         .collect();
     let mut segs = segs;
+    hollow(&mut segs);
     let mut kinds = name(&segs);
     // la montée occupe souvent la fin d'un break, sans coupe franche : les aigus y grimpent
     let mut i = 1;
@@ -389,7 +408,8 @@ fn analyse(frames: &[[f32; BANDS]], hop: f32, mel: &Mel) -> Option<Shape> {
             eprintln!("  {:>4} +{:<3} {:7} basses {:5.1} niveau {:5.1} kick {:.2} monte {:4.1}", s.a, s.b - s.a, k.name(), s.bass, s.level, s.kick, s.rise);
         }
     }
-    // le « 1 » : là où tombent le plus de coupes
+    // le « 1 » : là où tombent le plus de coupes du morceau pris en entier
+    let cuts = cut(&new, true, true);
     let bar1 = (0..4).max_by_key(|p| cuts[1..cuts.len() - 1].iter().filter(|c| **c % 4 == *p).count() * 4 + 3 - p).unwrap_or(0);
     let beats: Vec<f32> = (bar1..=count).map(|i| ((first + i as f64 * beat) * hop as f64) as f32).collect();
     let song = mel.parts(&beats);
@@ -398,8 +418,16 @@ fn analyse(frames: &[[f32; BANDS]], hop: f32, mel: &Mel) -> Option<Shape> {
         let _ = std::fs::write(p, format!("{} {}\n{l}", beats[0], beats[1] - beats[0]));
         eprintln!("  {}", s.parts.iter().map(|p| match p { Part::Verse => 'c', Part::Chorus => 'R', Part::Other => '.' }).collect::<String>());
     }
-    if let Some(s) = song.filter(|s| s.sung((beat * 4.0) as f32 * hop)) {
+    if let Some(s) = song.filter(|s| s.sung((beat * 4.0) as f32 * hop) && !club(&segs, &kinds, 60.0 / (beat as f32 * hop))) {
         (segs, kinds) = sing(&couplets::blocks(&s.parts), bar1, count, &new, &segs, &kinds);
+    }
+    // quelques temps de silence au bord du fichier ne font pas une section
+    if segs.len() > 2 && segs[0].b < 8 {
+        kinds[0] = kinds[1];
+    }
+    let l = segs.len();
+    if l > 2 && segs[l - 1].b - segs[l - 1].a < 8 {
+        kinds[l - 1] = kinds[l - 2];
     }
     // une coupe entre deux sections du même nom n'apprend rien
     let mut list: Vec<Section> = Vec::new();
@@ -415,7 +443,8 @@ fn analyse(frames: &[[f32; BANDS]], hop: f32, mel: &Mel) -> Option<Shape> {
     for s in list.iter_mut().filter(|s| s.kind == Kind::Break && s.bars >= LONG) {
         s.kind = Kind::Breakdown;
     }
-    (list.len() > 1).then_some(Shape { bpm: (60.0 / (beat * hop as f64)) as f32, list })
+    // d'un seul bloc : son tempo et ses phrases restent utiles
+    (list.len() > 1 || list[0].kind == Kind::Groove).then_some(Shape { bpm: (60.0 / (beat * hop as f64)) as f32, list })
 }
 
 /// Un break devient un breakdown à partir de 12 mesures.
@@ -435,7 +464,7 @@ fn sing(blocks: &[(Part, usize, usize)], bar1: usize, count: usize, new: &[f32],
     let mut a = 0;
     for (i, (part, _, to)) in blocks.iter().enumerate() {
         let b = if i + 1 == blocks.len() { count } else { snap(*to).max(a + 1) };
-        s.push(Seg { a, b, bass: 0.0, level: 0.0, kick: 0.0, rise: 0.0 });
+        s.push(Seg { a, b, full: false, bass: 0.0, level: 0.0, kick: 0.0, rise: 0.0 });
         k.push(match part {
             Part::Verse => Kind::Verse,
             Part::Chorus => Kind::Chorus,
@@ -470,19 +499,94 @@ fn novelty<const N: usize>(f: &[[f32; N]]) -> Vec<f32> {
     (0..f.len()).map(|i| 0.65 * gap(i, 16) + 0.35 * gap(i, 4)).collect()
 }
 
+/// À chaque temps, le corps du morceau est-il là ? Positif : oui. Basses et volume face à ses passages pleins, sur deux mesures.
+fn body(bass: &[f32], level: &[f32], high: &[f32], kicks: &[f32]) -> Vec<f32> {
+    let n = bass.len();
+    // en puissance : une ligne de basse qui saute des temps reste une ligne de basse
+    let wide = |v: &[f32], w: usize| -> Vec<f32> { (0..n).map(|i| { let (a, b) = (i.saturating_sub(w), (i + w).min(n)); 10.0 * (v[a..b].iter().map(|x| 10f32.powf(x / 10.0)).sum::<f32>() / (b - a) as f32).log10() }).collect() };
+    let near = |v: &[f32], w: usize| -> Vec<f32> { (0..n).map(|i| { let (a, b) = (i.saturating_sub(w), (i + w).min(n)); v[a..b].iter().sum::<f32>() / (b - a) as f32 }).collect() };
+    let most = |v: &[f32]| { let mut s = v.to_vec(); s.sort_by(f32::total_cmp); s[n * 3 / 4] };
+    let (b, l, h, k) = (wide(bass, 3), wide(level, 3), near(high, 4), near(kicks, 6));
+    let (tb, tl, th, tk) = (most(&b), most(&l), most(&h), most(&k).max(0.01));
+    (0..n)
+        .map(|i| {
+            let low = ((b[i] - tb + 6.0) / 3.0).clamp(-1.6, 1.0);
+            let all = ((l[i] - tl + 4.0) / 2.0).clamp(-1.6, 1.0);
+            // une nappe de basse seule, sans batterie ni aigus : le corps est parti quand même
+            let bare = ((k[i] / tk - 0.45) / 0.15).max((h[i] - th + 6.0) / 3.0).clamp(-1.0, 1.0);
+            ((low + all) / 2.0).min(if bare < 0.0 { bare } else { 1.0 })
+        })
+        .collect()
+}
+
+struct Zone {
+    a: usize,
+    b: usize,
+    full: bool,
+}
+
+/// Le morceau en zones pleines et creuses. Un trou de moins de trois mesures est une respiration, pas un break.
+fn zones(body: &[f32], new: &[f32]) -> Vec<Zone> {
+    const TURN: f32 = 4.5;
+    let n = body.len();
+    let mut s = [body[0], -body[0]];
+    let mut from: Vec<[usize; 2]> = Vec::new();
+    for x in &body[1..] {
+        let b: [usize; 2] = std::array::from_fn(|k| if s[1 - k] - TURN > s[k] { 1 - k } else { k });
+        s = std::array::from_fn(|k| s[b[k]] - if b[k] == k { 0.0 } else { TURN } + if k == 0 { *x } else { -*x });
+        from.push(b);
+    }
+    let mut k = (s[1] > s[0]) as usize;
+    let mut marks = vec![k];
+    for b in from.iter().rev() {
+        k = b[k];
+        marks.push(k);
+    }
+    marks.reverse();
+    let edges: Vec<usize> = (1..n).filter(|i| marks[*i] != marks[*i - 1]).collect();
+    let near = |i: usize| i.saturating_sub(5)..=(i + 5).min(n - 1);
+    let worth = |i: usize, j: usize| new[j] - i.abs_diff(j) as f32 * 0.04;
+    // les sections changent sur le « 1 » : la place dans la mesure qui convient au plus de bords
+    let one = (0..4).max_by(|p, q| { let f = |p: usize| edges.iter().map(|i| near(*i).filter(|j| j % 4 == p).map(|j| worth(*i, j)).fold(0.0, f32::max)).sum::<f32>(); f(*p).total_cmp(&f(*q)) }).unwrap_or(0);
+    let mut out: Vec<Zone> = Vec::new();
+    for i in std::iter::once(0).chain(edges) {
+        // au temps près : là où le son change le plus
+        let at = if i == 0 { 0 } else { near(i).max_by(|a, b| { let w = |j: usize| worth(i, j) * if j % 4 == one { 1.12 } else { 1.0 }; w(*a).total_cmp(&w(*b)) }).unwrap_or(i) };
+        if let Some(z) = out.last_mut() {
+            z.b = at.max(z.a + 1);
+        }
+        let a = out.last().map_or(0, |z| z.b);
+        out.push(Zone { a, b: n, full: marks[i] == 0 });
+    }
+    // un éclat ou un trou de deux mesures ne change pas de section
+    let mut i = 1;
+    while i + 1 < out.len() {
+        if out[i].b - out[i].a < if out[i].full { 12 } else { 9 } {
+            out[i - 1].b = out[i + 1].b;
+            out.drain(i..i + 2);
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
 /// Les meilleures coupes : là où ça change, à des distances qui font des phrases. C'est elles qui trouvent le « 1 ».
-fn cut(new: &[f32]) -> Vec<usize> {
+fn cut(new: &[f32], first: bool, last: bool) -> Vec<usize> {
     let n = new.len();
+    if n < 32 {
+        return vec![0, n];
+    }
     let m = new.iter().sum::<f32>() / n as f32;
     let d = (new.iter().map(|x| (x - m).powi(2)).sum::<f32>() / n as f32).sqrt().max(0.05);
     let gain = |i: usize| (new[i] - m) / d - 1.1;
-    let cost = |len: usize| match len {
+    let cost = |len: usize| -> f32 { match len {
         l if l % 32 == 0 => 0.0,
         l if l % 16 == 0 => 0.3,
         l if l % 8 == 0 => 0.9,
         l if l % 4 == 0 => 1.5,
         _ => 3.5,
-    };
+    } };
     let mut best = vec![(f32::MIN, 0usize); n + 1];
     best[0] = (0.0, 0);
     for j in 16..=n {
@@ -491,7 +595,7 @@ fn cut(new: &[f32]) -> Vec<usize> {
                 continue;
             }
             // le début et la fin du fichier ne sont pas forcément sur une phrase
-            let c = if i == 0 || j == n { 0.0 } else { cost(j - i) };
+            let c = if i == 0 && first || j == n && last { 0.0 } else { cost(j - i).min(if j == n { 1.5 } else { 9.0 }) };
             let s = best[i].0 - c + if j < n { gain(j) } else { 0.0 };
             if s > best[j].0 {
                 best[j] = (s, i);
@@ -512,46 +616,117 @@ fn cut(new: &[f32]) -> Vec<usize> {
 struct Seg {
     a: usize,
     b: usize,
+    /// Le corps du morceau est là : basses et volume.
+    full: bool,
     bass: f32,
     level: f32,
     kick: f32,
     rise: f32,
 }
 
+/// Des breaks sans basse d'où le corps revient d'un coup, au tempo d'un club : ses noms à lui, pas couplet et refrain.
+fn club(s: &[Seg], k: &[Kind], bpm: f32) -> bool {
+    let (mut n, mut longest, mut len, mut deep) = (0, 0, 0, 0.0);
+    for (x, k) in s.iter().zip(k) {
+        match k {
+            Kind::Break | Kind::Build => {
+                deep += x.bass * (x.b - x.a) as f32;
+                len += x.b - x.a;
+                continue;
+            }
+            Kind::Drop if len >= 12 && deep / (len as f32) < -8.0 => (n, longest) = (n + 1, longest.max(len)),
+            _ => {}
+        }
+        (len, deep) = (0, 0.0);
+    }
+    bpm >= 118.0 && n >= 2 && longest >= 48
+}
+
+/// L'élan d'un passage : volume et basses, en décibels sous les passages pleins.
+fn force(x: &Seg) -> f32 {
+    0.6 * x.level + 0.4 * x.bass
+}
+
+/// Ce que les zones ne disent pas seules : les creux partiels, et les éclats avant le vrai départ.
+fn hollow(s: &mut [Seg]) {
+    let n = s.len();
+    let len = |x: &Seg| x.b - x.a;
+    // un passage plus faible entre deux plus forts
+    for i in 1..n.saturating_sub(1) {
+        if s[i].full && len(&s[i]) <= 64 && s[i - 1].full && s[i + 1].full && force(&s[i - 1]).min(force(&s[i + 1])) - force(&s[i]) > STEP {
+            s[i].full = false;
+        }
+    }
+    // un reste de faiblesse au bord d'un creux
+    for i in (1..n).chain((0..n.saturating_sub(1)).rev()) {
+        let beside = i > 0 && !s[i - 1].full || i + 1 < n && !s[i + 1].full;
+        if s[i].full && beside && len(&s[i]) <= 64 && force(&s[i]) < -3.5 {
+            s[i].full = false;
+        }
+    }
+    // de courts éclats avant le premier vrai départ : encore l'intro
+    let mut i = 0;
+    while i < n {
+        let to = (i..n).find(|j| s[*j].full != s[i].full).unwrap_or(n);
+        if s[i].full {
+            if to == n || s[to - 1].b - s[i].a > 24 {
+                break;
+            }
+            s[i..to].iter_mut().for_each(|x| x.full = false);
+        }
+        i = to;
+    }
+}
+
 fn name(s: &[Seg]) -> Vec<Kind> {
-    let full = |x: &Seg| x.bass > -7.0 && x.level > -5.0;
-    let mut out: Vec<Kind> = s.iter().map(|x| if full(x) { Kind::Groove } else { Kind::Break }).collect();
-    let first = s.iter().position(full).unwrap_or(0);
-    let last = s.iter().rposition(full).unwrap_or(s.len() - 1);
+    let mut out: Vec<Kind> = s.iter().map(|x| if x.full { Kind::Groove } else { Kind::Break }).collect();
+    let mut first = s.iter().position(|x| x.full).unwrap_or(0);
+    let last = s.iter().rposition(|x| x.full).unwrap_or(s.len() - 1);
+    let thin = |x: &Seg, next: &Seg| next.level - x.level > 2.5 || next.bass - x.bass > 3.5;
+    if first > 0 && first + 1 < s.len() && s[first].b - s[first].a <= 64 && s[first + 1].full && thin(&s[first], &s[first + 1]) {
+        first += 1;
+    }
     out[..first].fill(Kind::Intro);
     out[last + 1..].fill(Kind::Outro);
     // la grosse caisse seule, pour mixer : le vrai début (ou la fin) est là où le reste arrive (ou part)
-    let thin = |x: &Seg, next: &Seg| next.level - x.level > 2.5 || next.bass - x.bass > 3.5;
-    if first == 0 && s.len() > 2 && s[0].b <= 200 && thin(&s[0], &s[1]) && full(&s[1]) {
+    if first == 0 && s.len() > 2 && s[0].b <= 200 && s[1].full && thin(&s[0], &s[1]) {
         out[0] = Kind::Intro;
     }
-    if last > 1 && last + 1 == s.len() && s[last].b - s[last].a <= 200 && thin(&s[last], &s[last - 1]) && full(&s[last - 1]) {
+    if last > 1 && last + 1 == s.len() && s[last].b - s[last].a <= 200 && s[last - 1].full && thin(&s[last], &s[last - 1]) {
         out[last] = Kind::Outro;
     }
+    let mut mark = 0.0;
     for i in 1..s.len() {
-        if out[i] != Kind::Groove || out[i - 1] == Kind::Groove || out[i - 1] == Kind::Drop {
-            if out[i] == Kind::Groove && out[i - 1] == Kind::Drop {
-                out[i] = Kind::Drop; // il continue
-            }
+        if out[i] != Kind::Groove {
             continue;
         }
-        // le retour des basses après un creux ; après l'intro, seulement si elles manquaient vraiment et qu'on les a attendues
+        let before = s[..i].iter().map(|x| x.bass * (x.b - x.a) as f32).sum::<f32>() / s[i].a.max(1) as f32;
+        out[i] = match out[i - 1] {
+            // le corps revient
+            Kind::Break => Kind::Drop,
+            // après l'intro, seulement si les basses manquaient vraiment et qu'on les a attendues
+            Kind::Intro if s[i].bass - before > 8.0 && s[i].a >= 60 => Kind::Drop,
+            // un drop dure tant qu'il garde son élan ; un groove qui en prend d'un coup en devient un
+            Kind::Drop if force(&s[i]) > mark - STEP => Kind::Drop,
+            Kind::Groove if force(&s[i]) > mark + STEP + 1.0 && s[i].b - s[i].a >= 32 => Kind::Drop,
+            k => { if k == Kind::Groove { mark = mark.max(force(&s[i])); continue; } Kind::Groove }
+        };
+        if out[i] != out[i - 1] {
+            mark = force(&s[i]);
+        }
+    }
+    // la fin d'un break qui grimpe
+    for i in 1..s.len() {
         let p = &s[i - 1];
-        if out[i - 1] == Kind::Break || (s[i].bass - p.bass > 8.0 && s[i].a >= 60) {
-            out[i] = Kind::Drop;
-            let climbs = p.rise > 2.5 && p.b - p.a <= 64;
-            if climbs && (out[i - 1] == Kind::Break || i > 1) {
-                out[i - 1] = Kind::Build;
-            }
+        if out[i] == Kind::Drop && out[i - 1] == Kind::Break && p.rise > 3.0 && p.b - p.a <= if i > 1 && out[i - 2] == Kind::Break { 64 } else { 32 } {
+            out[i - 1] = Kind::Build;
         }
     }
     out
 }
+
+/// Écart de force entre un groove et un drop, en décibels.
+const STEP: f32 = 2.0;
 
 #[cfg(test)]
 mod tests {
@@ -627,6 +802,21 @@ mod tests {
             assert_eq!(r.phrases().len(), 1 + 3 + 1 + 3 + 1);
             assert_eq!(r.at(0.999).unwrap().kind, Kind::Outro);
         }
+    }
+
+    #[test]
+    fn finds_every_hole_even_after_a_deeper_one() {
+        // un silence, puis un break où la batterie reste, puis encore un : chacun compte, et le drop ne dure pas jusqu'au bout
+        let s = song(180.0, &[(16, false, false, true, false), (32, true, true, true, false), (16, false, false, true, false), (32, true, true, true, false), (16, true, false, false, false), (32, true, true, true, false)], true);
+        let r = found(&s).unwrap();
+        assert!((r.bpm - 180.0).abs() < 0.3, "{}", r.bpm);
+        assert_eq!(r.list.iter().map(|s| s.kind).collect::<Vec<_>>(), [Kind::Intro, Kind::Drop, Kind::Breakdown, Kind::Drop, Kind::Breakdown, Kind::Drop], "{r:?}");
+        for (x, bar) in r.list.iter().zip([0.0, 16.0, 48.0, 64.0, 96.0, 112.0]) {
+            assert!((x.from * 144.0 - bar).abs() * 4.0 < 1.2, "{:?} : {}", x.kind, x.from * 144.0);
+        }
+        // d'un seul bloc
+        let r = found(&song(140.0, &[(48, true, true, true, false)], false)).unwrap();
+        assert_eq!(r.list.len(), 1);
     }
 
     /// Une chanson : le refrain revient à l'identique, plus plein ; chaque couplet a son air.

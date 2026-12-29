@@ -29,7 +29,7 @@ import okhttp3.Request
  * moteur, et ne garde que le dessin (moins de 1 Ko).
  */
 class Waves(context: Context, private val locator: Locator, private val http: OkHttpClient, private val scope: CoroutineScope) {
-    private val made = File(context.cacheDir, "ondes2")
+    private val made = File(context.cacheDir, "ondes3").also { File(context.cacheDir, "ondes2").deleteRecursively() }
     private val sent = File(context.filesDir, "ondes-pc")
     private val out = MutableStateFlow<Map<String, Outline>>(emptyMap())
     /** Ce que les PC ont envoyé, pas encore décodé. */

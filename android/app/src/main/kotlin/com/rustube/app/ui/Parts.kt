@@ -64,6 +64,7 @@ import com.rustube.app.play.Media
 import com.rustube.app.play.PlayState
 import com.rustube.core.Durations
 import com.rustube.core.Item
+import com.rustube.core.Keys
 import kotlinx.coroutines.delay
 
 /** La pochette d'un morceau, carrée ; un disque tant qu'on ne la connaît pas. */
@@ -76,6 +77,20 @@ fun Cover(env: Env, item: Item, modifier: Modifier, big: Boolean = false, corner
             // la grande image a une bande noire en haut et en bas : on la rogne
             AsyncImage(if (big) Media.cover(video) else Media.thumb(video), null, Modifier.fillMaxSize().scale(if (big) 1.34f else 1f), contentScale = ContentScale.Crop)
         }
+    }
+}
+
+/** Le carré d'un morceau dans une liste : la photo de son artiste, sinon sa pochette. */
+@Composable
+fun Face(env: Env, item: Item, modifier: Modifier, corner: Dp = 6.dp, artist: String = Keys.splitArtists(item.artist).firstOrNull() ?: "") {
+    val all by env.g.faces.known.collectAsStateWithLifecycle()
+    val photo = all[Keys.norm(artist)]
+    // une ligne qui ne fait que passer pendant qu'on défile ne demande rien
+    LaunchedEffect(artist, photo == null) { if (photo == null) { delay(200); env.g.faces.look(artist) } }
+    if (photo == null) return Cover(env, item, modifier, corner = corner)
+    Box(modifier.clip(RoundedCornerShape(corner)).background(Slab), contentAlignment = Alignment.Center) {
+        Icon(Glyph.DISC, Edge, 24.dp)
+        AsyncImage(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
 }
 

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -79,7 +80,7 @@ class ScreensTest {
         val env = Env(g, PlayerLink(context, g.locator), mutableStateListOf(Screen.Shelf, Screen.Selecta), MainScope(), ShelfMemory(), {}, {}, {})
         drawings(g, lib)
         rule.mainClock.autoAdvance = false
-        rule.setContent { RustubeTheme { SelectaScreen(env, lib, PlayState(lib.all, 0, playing = false)) } }
+        rule.setContent { RustubeTheme { CompositionLocalProvider(LocalLibrary provides lib) { SelectaScreen(env, lib, PlayState(lib.all, 0, playing = false)) } } }
         repeat(3) { rule.mainClock.advanceTimeBy(500); Thread.sleep(200) }
         val out = File("build/ecrans").apply { mkdirs() }
         rule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 90, File(out, "selecta-couche.png").outputStream())
@@ -96,7 +97,7 @@ class ScreensTest {
         drawings(g, lib)
         rule.mainClock.autoAdvance = false
         var shown by mutableStateOf<@Composable () -> Unit>({})
-        rule.setContent { RustubeTheme { Box(Modifier.fillMaxSize().background(Crypt)) { shown() } } }
+        rule.setContent { RustubeTheme { CompositionLocalProvider(LocalLibrary provides lib) { Box(Modifier.fillMaxSize().background(Crypt)) { shown() } } } }
         val out = File("build/ecrans").apply { mkdirs() }
         val all = mutableListOf<Bitmap>()
         fun shot(whole: Boolean = false, what: @Composable () -> Unit) {
@@ -120,10 +121,11 @@ class ScreensTest {
         env.stack.add(Screen.Player)
         shot { CardScreen(env, lib, play, lib.wishes[0]) }
         shot { ArtistScreen(env, lib, play, "Vinka") }
+        shot { GenreScreen(env, lib, play, "Tribe") }
         shot { PlaylistScreen(env, lib, play, "dub") }
         shot(whole = true) { PlayerScreen(env, lib, play) }
         val (w, h) = all[0].width / 2 to all[0].height / 2
-        val sheet = Bitmap.createBitmap(w * 2 + 10, h * 4 + 30, Bitmap.Config.ARGB_8888)
+        val sheet = Bitmap.createBitmap(w * 2 + 10, h * 5 + 40, Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(sheet)
         c.drawColor(android.graphics.Color.WHITE)
         all.forEachIndexed { i, b -> c.drawBitmap(Bitmap.createScaledBitmap(b, w, h, true), (i % 2 * (w + 10)).toFloat(), (i / 2 * (h + 10)).toFloat(), null) }
@@ -139,7 +141,7 @@ class ScreensTest {
         val env = Env(g, link, mutableStateListOf(Screen.Shelf), MainScope(), ShelfMemory(), {}, {}, {})
         val play = PlayState(lib.all, 0, playing = false)
         var shown by mutableStateOf<@Composable () -> Unit>({})
-        rule.setContent { RustubeTheme { Column(Modifier.fillMaxSize().background(Crypt)) { shown() } } }
+        rule.setContent { RustubeTheme { CompositionLocalProvider(LocalLibrary provides lib) { Column(Modifier.fillMaxSize().background(Crypt)) { shown() } } } }
         fun shot(name: String, tabs: Boolean = true, what: @Composable () -> Unit) {
             shown = {
                 Column(Modifier.fillMaxSize()) {
@@ -158,6 +160,7 @@ class ScreensTest {
         shot("biblio") { ShelfScreen(env, lib, play) }
         shot("recherche") { env.shelf.filter = "pathetik"; ShelfScreen(env, lib, play) }
         env.shelf.filter = ""
+        shot("page-genre") { GenreScreen(env, lib, play, "Tribe") }
         shot("artistes") { env.shelf.view = 1; ShelfScreen(env, lib, play) }
         shot("playlists") { PlaylistsScreen(env, lib) }
         env.stack.add(Screen.Player)

@@ -94,6 +94,10 @@ class Repo(private val db: Db, private val prefs: SharedPreferences, scope: Coro
     /** Met un morceau dans la file de téléchargement du PC. Lève `Refused` sans identifiant YouTube. */
     suspend fun wish(item: Item, dir: String) = change { edits.wish(it, item, dir) }
 
+    suspend fun move(key: String, dir: String) = change { edits.move(it, key, dir) }
+
+    suspend fun moveArtist(artist: String, dir: String) = change { edits.moveArtist(it, artist, dir) }
+
     suspend fun unwish(key: String) = change { edits.unwish(it, key) }
 
     /** Enregistre ce que la synchronisation a appris : une ligne n'entre que si elle l'emporte encore. */

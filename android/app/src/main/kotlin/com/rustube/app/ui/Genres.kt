@@ -4,6 +4,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.style.TextOverflow
+import com.rustube.core.Genres
+import com.rustube.core.Keys
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -36,12 +46,119 @@ import com.rustube.core.Refused
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** La bibliothèque sous les yeux : les lignes de morceaux y lisent leur genre. */
+val LocalLibrary = compositionLocalOf { Library.EMPTY }
+
+/** La couleur d'un genre, la même que sur le PC. */
+@Composable
+fun genreColor(name: String): Color? {
+    val lib = LocalLibrary.current
+    val places = remember(lib.genres) { Genres.places(lib.genres) }
+    return places[name]?.let { Color(Genres.COLORS[it]) }
+}
+
+/** Le genre d'un morceau, dans sa couleur. */
+@Composable
+fun GenreTag(item: Item, modifier: Modifier = Modifier) {
+    val name = LocalLibrary.current.genreOf(item)
+    val color = genreColor(name) ?: return
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(7.dp).background(color, CircleShape))
+        Spacer(Modifier.width(5.dp))
+        Text(name, color = color, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Range un morceau : le PC déplacera son fichier, ou le téléchargera là s'il ne l'a pas. */
+fun Env.fileAway(lib: Library, item: Item, genre: String) {
+    if (lib.genreOf(item) == genre && (lib.isHad(item) || lib.isWished(item))) return
+    if (lib.isHad(item)) act("Rangé dans $genre. Ton PC déplacera le fichier.") { g.repo.move(item.key, genre) }
+    else wish(lib, item, genre)
+}
+
+/** Range tout un artiste, maintenant et pour la suite. */
+fun Env.fileArtist(artist: String, genre: String, count: Int) =
+    act(if (count > 1) "$artist va dans $genre. Ton PC déplacera $count morceaux." else "$artist va dans $genre. Ton PC déplacera son morceau.") {
+        g.repo.setHome(artist, genre)
+        g.repo.moveArtist(artist, genre)
+    }
+
+/** Les genres où ranger ce morceau, le sien allumé ; après un choix, de quoi emmener le reste de son artiste. À poser dans une ligne. */
+@Composable
+fun GenreChips(env: Env, lib: Library, item: Item) {
+    val now = lib.genreOf(item)
+    var chosen by remember(item.key) { mutableStateOf("") }
+    val artist = Keys.splitArtists(item.artist).firstOrNull() ?: ""
+    val rest = if (chosen.isEmpty() || chosen != now) 0 else lib.elsewhere(artist, chosen).size
+    if (rest > 0) MainButton("$artist aussi ($rest)") { env.fileArtist(artist, chosen, rest) }
+    for (g in lib.genres) Chip(g, g == now, genreColor(g)) { env.fileAway(lib, item, g); chosen = if (lib.isHad(item)) g else "" }
+}
+
+/** Sur l'accueil : une tuile par genre. */
+@Composable
+fun GenreTiles(env: Env, lib: Library) {
+    if (lib.genres.isEmpty()) return
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        for (g in lib.genres) {
+            val color = genreColor(g) ?: Muted
+            Row(Modifier.width(158.dp).height(66.dp).clip(RoundedCornerShape(12.dp)).background(lerp(Crypt, color, 0.26f)).clickable { env.open(Screen.Genre(g)) }) {
+                Box(Modifier.width(4.dp).fillMaxHeight().background(color))
+                Column(Modifier.fillMaxHeight().padding(horizontal = 12.dp), verticalArrangement = Arrangement.Center) {
+                    Text(g, color = Bone, fontFamily = Sora, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(count(lib.inGenre(g).size), color = Bone.copy(alpha = 0.75f), fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
+/** La page d'un genre : ses artistes, ses playlists, puis ses morceaux. */
+@Composable
+fun GenreScreen(env: Env, lib: Library, play: PlayState, name: String) {
+    val songs = lib.inGenre(name)
+    val artists = remember(lib, name) {
+        songs.groupBy { Keys.norm(Keys.splitArtists(it.artist).firstOrNull() ?: "") }.filterKeys { it.isNotEmpty() }.values.sortedByDescending { it.size }.map { Keys.splitArtists(it.first().artist).first() to it }
+    }
+    val lists = lib.playlists.filter { it.dir.substringBefore('/') == name }
+    val sort = remember(lib, name) { lib.toSort(System.currentTimeMillis()).filter { lib.genreOf(it) == name } }
+    val video = songs.map { env.g.repo.complete(it).video }.firstOrNull { it.isNotEmpty() } ?: ""
+    val color = genreColor(name) ?: Muted
+    Paged(env, 1.5f, { m ->
+        Box(m) {
+            Hero(covers(video), name, listOf(if (artists.size == 1) "1 artiste" else "${artists.size} artistes", count(songs.size)).joinToString(", "), Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().background(color.copy(alpha = 0.16f)))
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(color))
+        }
+    }) { hero ->
+        Tracks(env, lib, play, songs, top = {
+            Column {
+                hero?.invoke()
+                if (songs.isEmpty()) Hint("Rien ici pour l'instant. Range un morceau dans $name depuis Selecta ou depuis sa fiche.", Modifier.padding(14.dp))
+                else Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MainButton("Mélanger", Modifier.weight(1f), Glyph.PLAY) { env.play(songs.shuffled()) }
+                    PlainButton(if (sort.isEmpty()) "Selecta" else "À trier (${sort.size})", Modifier.weight(1f), Glyph.FLAME) { env.play(sort.ifEmpty { songs.shuffled() }); env.open(Screen.Selecta) }
+                }
+                if (artists.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp)) {
+                    for ((a, l) in artists.take(30)) Column(Modifier.width(82.dp).clip(RoundedCornerShape(10.dp)).clickable { env.open(Screen.Artist(a)) }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Face(env, l.firstOrNull { env.g.repo.complete(it).video.isNotEmpty() } ?: l.first(), Modifier.size(56.dp), corner = 28.dp)
+                        Spacer(Modifier.height(4.dp))
+                        Text(a, color = Bone, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (lists.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (p in lists) PlainButton(p.name, glyph = Glyph.LIST) { env.open(Screen.PlaylistPage(p.id)) }
+                }
+            }
+        })
+    }
+}
+
 /** Les genres sur une ligne qui défile ; celui qu'on rechoisit s'éteint. Rien tant que le PC n'en a pas envoyé. */
 @Composable
 fun GenreBar(lib: Library, chosen: String, modifier: Modifier = Modifier, onPick: (String) -> Unit) {
     if (lib.genres.isEmpty()) return
     Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (g in lib.genres) Chip(g, g == chosen) { onPick(if (g == chosen) "" else g) }
+        for (g in lib.genres) Chip(g, g == chosen, genreColor(g)) { onPick(if (g == chosen) "" else g) }
     }
 }
 
@@ -50,7 +167,7 @@ fun GenreBar(lib: Library, chosen: String, modifier: Modifier = Modifier, onPick
 @Composable
 fun GenrePick(lib: Library, chosen: String, onPick: (String) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (g in lib.genres) Chip(g, g == chosen) { onPick(g) }
+        for (g in lib.genres) Chip(g, g == chosen, genreColor(g)) { onPick(g) }
     }
 }
 

@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -75,6 +76,7 @@ sealed interface Screen {
     data class PlaylistPage(val id: String) : Screen
     data class Card(val item: Item) : Screen
     data class Artist(val name: String) : Screen
+    data class Genre(val name: String) : Screen
     data object Player : Screen
     data object Account : Screen
     /** La file de téléchargement du PC. */
@@ -142,7 +144,12 @@ class MainActivity : ComponentActivity() {
         val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         link = PlayerLink(this, graph.locator)
-        setContent { RustubeTheme { Root(graph, link) } }
+        setContent {
+            RustubeTheme {
+                val lib by graph.repo.library.collectAsStateWithLifecycle()
+                CompositionLocalProvider(LocalLibrary provides lib) { Root(graph, link) }
+            }
+        }
     }
 
     override fun onStart() {
@@ -213,7 +220,7 @@ private fun Root(g: Graph, link: PlayerLink) {
     LaunchedEffect(play.queue, play.index, play.playing) { if (play.playing) g.waves.play(play.queue.drop(play.index).take(3)) }
 
     // ces pages commencent par une image qui monte jusqu'en haut de l'écran
-    val tall = screen is Screen.Card || screen is Screen.Artist || screen is Screen.PlaylistPage || screen == Screen.Player && play.current != null
+    val tall = screen is Screen.Card || screen is Screen.Artist || screen is Screen.Genre || screen is Screen.PlaylistPage || screen == Screen.Player && play.current != null
     val around = if (tall) WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom) else WindowInsets.safeDrawing
     val whole = screen == Screen.Player || screen == Screen.Selecta
     val side = lying()
@@ -231,6 +238,7 @@ private fun Root(g: Graph, link: PlayerLink) {
                     is Screen.PlaylistPage -> PlaylistScreen(env, lib, play, screen.id)
                     is Screen.Card -> CardScreen(env, lib, play, screen.item)
                     is Screen.Artist -> ArtistScreen(env, lib, play, screen.name)
+                    is Screen.Genre -> GenreScreen(env, lib, play, screen.name)
                     Screen.Player -> PlayerScreen(env, lib, play)
                     Screen.Account -> AccountScreen(env)
                     Screen.Waiting -> WaitingScreen(env, lib, play)
@@ -265,7 +273,7 @@ fun MiniPlayer(env: Env, lib: Library, play: PlayState) {
         Modifier.fillMaxWidth().background(Slab).clickable { env.open(Screen.Player) }.padding(start = 8.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Cover(env, item, Modifier.size(44.dp))
+        Face(env, item, Modifier.size(44.dp))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(item.title, color = Bone, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

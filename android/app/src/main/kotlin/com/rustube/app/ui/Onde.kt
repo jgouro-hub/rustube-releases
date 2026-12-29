@@ -25,8 +25,15 @@ import androidx.compose.ui.unit.dp
 import com.rustube.core.Outline
 import kotlin.math.exp
 
-/** Aigus, médiums, basses : du plus haut au plus bas. */
-private val BANDS = listOf(0 to Color(0xFFAED8FF), 2 to Color(0xFFFFA838), 1 to Flame)
+/** Une couche : sa bande dans l'onde, sa couleur au cœur et au bord. */
+private class Band(val k: Int, val core: Color, val rim: Color)
+
+/** Aigus, médiums, basses : du plus haut au plus bas. Un spectre blanc ; le rouge n'est qu'un liseré des basses, comme sur le PC. */
+private val BANDS = listOf(
+    Band(0, Color(0xFF96A6BA), Color(0xFF96A6BA)),
+    Band(2, Color(0xFFD6D4CE), Color(0xFFBCBAB8)),
+    Band(1, Color(0xFFFFFCF6), lerp(Color(0xFFECE6E0), Flame, 0.72f)),
+)
 
 /** Un voile de plus en plus plein vers le milieu : part de la hauteur, opacité. */
 private val VEILS = listOf(1f to 0.30f, 0.84f to 0.40f, 0.66f to 0.60f, 0.48f to 1f)
@@ -91,7 +98,7 @@ private class Morph(var from: FloatArray, var to: FloatArray) {
 }
 
 /**
- * L'onde en trois matières : basses rouges et pleines, médiums ambre, aigus en voile bleu glacé, fondues vers le bord.
+ * L'onde en trois matières : basses blanches et pleines au liseré rouge, médiums gris clair, aigus en voile, fondues vers le bord.
  * Un trait fin tant qu'elle n'est pas là ; elle pousse quand elle arrive.
  * @param at part déjà jouée, lue au moment de dessiner
  * @param pulse de 0 à 1 : l'onde se gonfle sous la tête de lecture et un halo respire ; négatif : pas de tête
@@ -151,7 +158,7 @@ private fun DrawScope.silhouettes(m: Morph, t: Float, path: Path, mesh: Mesh, he
     val smooth = Build.VERSION.SDK_INT >= 29
     if (smooth) mesh.size(n + 1)
     for ((layer, band) in BANDS.withIndex()) {
-        val (k, color) = band
+        val k = band.k
         for (i in 0..n) {
             val f = i.toFloat() / n * (POINTS - 1)
             val a = f.toInt()
@@ -161,7 +168,6 @@ private fun DrawScope.silhouettes(m: Morph, t: Float, path: Path, mesh: Mesh, he
             val swell = if (beat >= 0f) 1f + 0.22f * (0.5f + 0.5f * beat) * exp(-d * d) else 1f
             heights[i] = (h * mid * swell).coerceIn(least, mid)
         }
-        val off = lerp(color, Crypt, dim)
         if (smooth) {
             val blend = if (small) 1f else 26.dp.toPx()
             for (i in 0..n) {
@@ -169,10 +175,11 @@ private fun DrawScope.silhouettes(m: Morph, t: Float, path: Path, mesh: Mesh, he
                 val h = heights[i]
                 val feather = minOf(1.dp.toPx(), h * 0.5f)
                 val d = if (head <= 0f) 0f else if (head >= 1f) 1f else (0.5f - (x - x0) / blend).coerceIn(0f, 1f)
-                val c = lerp(off, color, d * d * (3 - 2 * d))
-                val heart = c.copy(alpha = HEART[layer]).toArgb()
-                val rim = c.copy(alpha = RIM[layer]).toArgb()
-                val none = c.copy(alpha = 0f).toArgb()
+                val dark = dim * (1f - d * d * (3 - 2 * d))
+                val side = lerp(band.rim, Crypt, dark)
+                val heart = lerp(band.core, Crypt, dark).copy(alpha = HEART[layer]).toArgb()
+                val rim = side.copy(alpha = RIM[layer]).toArgb()
+                val none = side.copy(alpha = 0f).toArgb()
                 for (j in 0 until 6) {
                     val at = i * 6 + j
                     mesh.xy[at * 2] = x
@@ -183,12 +190,15 @@ private fun DrawScope.silhouettes(m: Morph, t: Float, path: Path, mesh: Mesh, he
             drawContext.canvas.nativeCanvas.drawVertices(android.graphics.Canvas.VertexMode.TRIANGLES, mesh.xy.size, mesh.xy, 0, null, 0, mesh.colors, 0, mesh.order, 0, mesh.order.size, mesh.paint)
             continue
         }
-        val brush = when {
-            head <= 0f -> Brush.horizontalGradient(listOf(off, off))
-            head >= 1f -> Brush.horizontalGradient(listOf(color, color))
-            else -> Brush.horizontalGradient(0f to color, (head - edge).coerceAtLeast(0f) to color, (head + edge).coerceAtMost(1f) to off, 1f to off)
-        }
         for ((part, alpha) in if (small) VEILS_SMALL else VEILS) {
+            // du bord vers le cœur
+            val color = lerp(band.core, band.rim, ((part - 0.48f) / 0.4f).coerceIn(0f, 1f))
+            val off = lerp(color, Crypt, dim)
+            val brush = when {
+                head <= 0f -> Brush.horizontalGradient(listOf(off, off))
+                head >= 1f -> Brush.horizontalGradient(listOf(color, color))
+                else -> Brush.horizontalGradient(0f to color, (head - edge).coerceAtLeast(0f) to color, (head + edge).coerceAtMost(1f) to off, 1f to off)
+            }
             path.rewind()
             for (i in 0..n) {
                 val x = size.width * i / n

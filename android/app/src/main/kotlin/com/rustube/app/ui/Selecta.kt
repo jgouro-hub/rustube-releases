@@ -23,9 +23,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -122,7 +124,9 @@ fun SelectaScreen(env: Env, lib: Library, play: PlayState) {
             Chip("+ Playlist", false) { creating = true }
         }
         // couché, une seule ligne qui défile : la hauteur va à l'onde et aux boutons
-        if (low) Row(m.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { list() }
+        if (low) Row(m.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            list()
+        }
         else FlowRow(m.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { list() }
     }
     val buttons: @Composable () -> Unit = {
@@ -145,7 +149,13 @@ fun SelectaScreen(env: Env, lib: Library, play: PlayState) {
             Row(Modifier.fillMaxSize()) {
                 cover(Modifier.fillMaxHeight().weight(0.8f).padding(16.dp))
                 Column(Modifier.weight(1f).fillMaxHeight().padding(end = 16.dp)) {
-                    head()
+                    // les genres prennent la place du titre : la hauteur manque
+                    if (lib.genres.isEmpty()) head()
+                    else Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconTap(Glyph.BACK, "Retour", Bone) { env.back() }
+                        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { GenreChips(env, lib, full) }
+                        WishTap(env, lib, item)
+                    }
                     Spacer(Modifier.weight(1f))
                     words(true)
                     chips(Modifier, true)
@@ -160,7 +170,11 @@ fun SelectaScreen(env: Env, lib: Library, play: PlayState) {
                 cover(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp))
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
                     words(false)
-                    chips(Modifier.heightIn(max = 116.dp), false)
+                    if (lib.genres.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { GenreChips(env, lib, full) }
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    chips(Modifier.heightIn(max = 88.dp), false)
                     buttons()
                 }
             }
@@ -225,15 +239,19 @@ private fun Swipe(env: Env, item: Item, modifier: Modifier, onLeft: () -> Unit, 
     }
 }
 
-/** Un petit choix qui s'allume d'un appui. */
+/** Un petit choix qui s'allume d'un appui. `color` : celle d'un genre. */
 @Composable
-fun Chip(text: String, on: Boolean, onClick: () -> Unit) {
+fun Chip(text: String, on: Boolean, color: Color? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(20.dp)
+    val lit = color ?: Bone
     Row(
-        Modifier.heightIn(min = 40.dp).clip(shape).background(if (on) Bone else Slab).border(1.dp, if (on) Bone else Edge, shape).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+        Modifier.heightIn(min = 40.dp).clip(shape).background(if (on) lit else Slab).border(1.dp, if (on) lit else Edge, shape).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (on) {
+        if (color != null) {
+            Box(Modifier.size(9.dp).background(if (on) Crypt else color, CircleShape))
+            Spacer(Modifier.width(8.dp))
+        } else if (on) {
             Icon(Glyph.CHECK, Crypt, 16.dp)
             Spacer(Modifier.width(6.dp))
         }

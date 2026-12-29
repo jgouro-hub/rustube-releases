@@ -167,14 +167,17 @@ fun Hint(text: String, modifier: Modifier = Modifier) = Text(text, modifier, col
 fun TrackRow(env: Env, item: Item, lit: Boolean, playing: Boolean, onOpen: () -> Unit, onPlay: () -> Unit, onFlame: () -> Unit, extra: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(52.dp).clickable(role = Role.Button, onClick = onPlay).semantics { contentDescription = "Écouter ${item.title}" }, contentAlignment = Alignment.Center) {
-            Cover(env, item, Modifier.size(52.dp))
+            Face(env, item, Modifier.size(52.dp))
         }
         Spacer(Modifier.width(12.dp))
         val words: @Composable (Modifier) -> Unit = { m ->
             Column(m) {
                 Text(item.title.ifEmpty { "Sans titre" }, color = if (playing) Flame else Bone, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val under = listOf(item.artist, item.duration).filter { it.isNotEmpty() }.joinToString("  ·  ")
-                if (under.isNotEmpty()) Text(under, color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (under.isNotEmpty()) Text(under, Modifier.weight(1f, fill = false).padding(end = 10.dp), color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    GenreTag(item)
+                }
             }
         }
         val wave: @Composable (Modifier) -> Unit = { m ->

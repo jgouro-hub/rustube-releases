@@ -21,6 +21,8 @@ object Kinds {
     const val PLACE = "place"
     /** Un morceau que le PC doit télécharger. */
     const val WISH = "wish"
+    /** Un morceau, ou tout un artiste, que le PC doit ranger dans un autre genre. */
+    const val MOVE = "move"
 }
 
 /** Un morceau tel que l'appli le montre : d'où qu'il vienne (recherche, flamme, playlist, téléchargé sur le PC). */
@@ -61,6 +63,10 @@ class Library(known: Map<RecKey, Rec>) {
     val wishes: List<Item>
     private val homes = HashMap<String, String>()
     private val places = HashMap<String, String>()
+    /** Rangements demandés, pas encore faits par le PC : par morceau, et par artiste. */
+    private val moves = HashMap<String, String>()
+    private val movedArtists = HashMap<String, String>()
+    private val wishDirs = HashMap<String, String>()
     private val videos = HashMap<String, String>()
 
     init {
@@ -84,9 +90,11 @@ class Library(known: Map<RecKey, Rec>) {
                 Kinds.HEARD -> h.add(r.id)
                 Kinds.HOME -> if (r.text("dir").isNotEmpty()) homes[r.id] = r.text("dir")
                 Kinds.PLACE -> if (r.text("dir").isNotEmpty()) places[r.id] = r.text("dir")
+                Kinds.MOVE -> if (r.text("dir").isNotEmpty()) (if (r.text("artist").isEmpty()) moves else movedArtists)[r.id] = r.text("dir")
                 Kinds.GENRE -> if (r.text("name").isNotEmpty()) g.add(r.text("name"))
                 Kinds.WISH -> {
                     note(r.id, r.text("video"))
+                    if (r.text("dir").isNotEmpty()) wishDirs[r.id] = r.text("dir")
                     w.add(Item(r.text("artist"), r.text("title"), r.text("video"), r.text("duration"), r.t))
                 }
                 Kinds.TRACK -> {
@@ -122,8 +130,22 @@ class Library(known: Map<RecKey, Rec>) {
     /** Le dossier d'un artiste sur le PC (« Tribe », ou « Dub/Vinyles ») ; vide s'il n'en a pas. */
     fun homeOf(artist: String): String = Keys.splitArtists(artist).firstNotNullOfOrNull { homes[Keys.norm(it)] } ?: ""
 
-    /** Le genre d'un morceau : là où il est rangé, sinon celui de son artiste ; vide s'il est inconnu. */
-    fun genreOf(item: Item): String = (places[item.key] ?: homeOf(item.artist)).substringBefore('/')
+    /** Le genre d'un morceau : celui qu'on vient de lui choisir, sinon là où il est rangé, sinon celui de son artiste ; vide s'il est inconnu. */
+    fun genreOf(item: Item): String {
+        val first by lazy { Keys.splitArtists(item.artist).firstOrNull()?.let(Keys::norm) ?: "" }
+        return (moves[item.key] ?: movedArtists[first] ?: places[item.key] ?: wishDirs[item.key] ?: homeOf(item.artist)).substringBefore('/')
+    }
+
+    /** Ses morceaux déjà sur le PC, signés par cet artiste, et rangés ailleurs que dans ce genre. */
+    fun elsewhere(artist: String, genre: String): List<Item> {
+        val k = Keys.norm(artist)
+        return tracks.filter { t -> Keys.splitArtists(t.artist).firstOrNull()?.let(Keys::norm) == k && genreOf(t) != genre }
+    }
+
+    /** Tous les morceaux d'un genre, par titre. */
+    fun inGenre(genre: String): List<Item> = byGenre[genre].orEmpty()
+
+    private val byGenre: Map<String, List<Item>> by lazy { all.groupBy { genreOf(it) } }
 
     /** Toute la bibliothèque, une fois chaque morceau, par titre. */
     val all: List<Item> by lazy {
@@ -250,6 +272,18 @@ class Edits(private val me: String, private val now: () -> Long = System::curren
         val old = known[RecKey(Kinds.WISH, item.key)]
         if (old != null && !old.gone && old.text("dir") == dir) return null
         return Merge.put(old, Kinds.WISH, item.key, Fields.of("artist" to item.artist, "title" to item.title, "video" to item.video, "duration" to item.duration, "dir" to dir), now(), me)
+    }
+
+    /** Demande au PC de ranger un morceau dans ce genre ; `null` si c'est déjà demandé. */
+    fun move(known: Map<RecKey, Rec>, key: String, dir: String): Rec? = move(known, key, Fields.of("dir" to dir))
+
+    /** Demande au PC d'y ranger tous les morceaux d'un artiste. */
+    fun moveArtist(known: Map<RecKey, Rec>, artist: String, dir: String): Rec? = move(known, Keys.norm(artist), Fields.of("artist" to artist, "dir" to dir))
+
+    private fun move(known: Map<RecKey, Rec>, id: String, d: JsonObject): Rec? {
+        val old = known[RecKey(Kinds.MOVE, id)]
+        if (id.isEmpty() || old != null && !old.gone && old.d["dir"] == d["dir"]) return null
+        return Merge.put(old, Kinds.MOVE, id, d, now(), me)
     }
 
     fun unwish(known: Map<RecKey, Rec>, key: String): Rec? =

@@ -117,7 +117,7 @@ fun ShelfScreen(env: Env, lib: Library, play: PlayState) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 views()
                 if (lib.genres.isNotEmpty()) Box(Modifier.width(1.dp).height(26.dp).background(Edge))
-                for (g in lib.genres) Chip(g, g == genre) { m.genre = if (g == genre) "" else g }
+                for (g in lib.genres) Chip(g, g == genre, genreColor(g)) { m.genre = if (g == genre) "" else g }
             }
             Spacer(Modifier.height(4.dp))
         } else {
@@ -136,7 +136,7 @@ fun ShelfScreen(env: Env, lib: Library, play: PlayState) {
                 items(artists.chunked(across), key = { it.first().key }) { pair ->
                     Row {
                         for (a in pair) Row(Modifier.weight(1f).clickable { env.open(Screen.Artist(a.name)) }.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Cover(env, a.tracks.firstOrNull { env.g.repo.complete(it).video.isNotEmpty() } ?: a.tracks.first(), Modifier.size(52.dp), corner = 26.dp)
+                            Face(env, a.tracks.firstOrNull { env.g.repo.complete(it).video.isNotEmpty() } ?: a.tracks.first(), Modifier.size(52.dp), corner = 26.dp, artist = a.name)
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(a.name, color = Bone, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

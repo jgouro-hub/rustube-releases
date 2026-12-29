@@ -3,6 +3,7 @@ package com.rustube.app.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -108,6 +109,7 @@ fun HomeScreen(env: Env, lib: Library, play: PlayState) {
                 Shortcut(Glyph.FLAME, "Bangers", lib.flames.size, Modifier.weight(1f)) { env.open(Screen.Bangerz) }
                 Shortcut(Glyph.LIST, "Playlists", lib.playlists.size, Modifier.weight(1f)) { env.tab(Screen.Playlists) }
             }
+            GenreTiles(env, lib)
             WaitingCard(env, lib)
         }
     }
@@ -287,9 +289,12 @@ fun CardScreen(env: Env, lib: Library, play: PlayState, item: Item) {
                         PartStrip(o, -1) { env.play(listOf(item)) }
                     }
                 }
-                val about = listOf(lib.genreOf(item), item.duration).filter { it.isNotEmpty() }.joinToString(", ")
-                if (about.isNotEmpty()) Hint(about, Modifier.padding(top = 6.dp))
-                Spacer(Modifier.height(16.dp))
+                if (item.duration.isNotEmpty()) Hint(item.duration, Modifier.padding(top = 6.dp))
+                Spacer(Modifier.height(12.dp))
+                if (lib.genres.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { GenreChips(env, lib, full) }
+                    Spacer(Modifier.height(12.dp))
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     MainButton("Écouter", Modifier.weight(1f), Glyph.PLAY) { env.play(listOf(item)) }
                     PlainButton("Banger", Modifier.weight(1f), if (lit) Glyph.FLAME else Glyph.FLAME_OFF, on = lit) { env.flame(item) }
@@ -395,6 +400,12 @@ fun ArtistScreen(env: Env, lib: Library, play: PlayState, name: String) {
                     Title("Son genre", small = true)
                     Hint(if (home.isEmpty()) "Choisis où ton PC rangera ses morceaux." else "Ses prochains téléchargements iront dans $home.", Modifier.padding(top = 2.dp, bottom = 8.dp))
                     GenrePick(lib, home.substringBefore('/')) { g -> env.act { env.g.repo.setHome(name, g) } }
+                    // ses morceaux déjà là ne bougent que si on le demande
+                    val rest = if (home.isEmpty()) 0 else lib.elsewhere(name, home.substringBefore('/')).size
+                    if (rest > 0) {
+                        Spacer(Modifier.height(10.dp))
+                        MainButton(if (rest > 1) "Y déplacer aussi ses $rest morceaux" else "Y déplacer aussi son morceau") { env.fileArtist(name, home.substringBefore('/'), rest) }
+                    }
                     Spacer(Modifier.height(16.dp))
                 }
                 Title("Artistes proches", small = true)
@@ -462,7 +473,7 @@ fun PlayerScreen(env: Env, lib: Library, play: PlayState) {
             }
             itemsIndexed(play.queue) { i, q ->
                 Row(Modifier.fillMaxWidth().clickable { env.link.jump(i) }.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Cover(env, q, Modifier.size(40.dp))
+                    Face(env, q, Modifier.size(40.dp))
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                         Text(q.title, color = if (i == play.index) Flame else Bone, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
