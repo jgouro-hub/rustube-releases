@@ -247,6 +247,6 @@ fun WaitingScreen(env: Env, lib: Library, play: PlayState) {
     Column(Modifier.fillMaxSize()) {
         Header(env, "File de téléchargement")
         Hint(if (lib.wishes.isEmpty()) "Rien en attente. La flèche à côté d'un morceau l'ajoute ici." else "Ton PC les télécharge dès que Rustube y est ouvert.", Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
-        Tracks(env, lib, play, lib.wishes, extra = { WishTap(env, lib, it) })
+        Tracks(env, lib, play, lib.wishes, compact = true, extra = { WishTap(env, lib, it) })
     }
 }

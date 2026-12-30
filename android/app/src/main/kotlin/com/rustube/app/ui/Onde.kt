@@ -22,11 +22,11 @@ import com.rustube.core.Outline
 import kotlin.math.exp
 import kotlin.math.roundToInt
 
-/** Une couche : sa bande dans l'onde, sa couleur. */
-private class Band(val k: Int, val color: Color)
+/** La ligne où l'onde est posée, en part de la hauteur ; dessous, son reflet. Comme sur le PC. */
+const val BASELINE = 0.70f
 
-/** Aigus bleu-gris, médiums rouge sourd, basses blanches : du plus haut au plus bas, comme sur le PC. */
-private val BANDS = listOf(Band(0, Color(0xFF566C86)), Band(2, lerp(Color(0xFF78706C), Flame, 0.5f)), Band(1, Color(0xFFE2DED6)))
+/** En haut de ce qui est joué : la couleur de l'appli, plus chaude. */
+private val WARM = lerp(Flame, Color(0xFFFFB040), 0.45f)
 
 private const val POINTS = Outline.COLUMNS
 
@@ -58,10 +58,10 @@ private class Morph(var from: FloatArray, var to: FloatArray) {
 }
 
 /**
- * L'onde en barres de pixels, en trois couleurs : aigus, médiums, basses.
+ * L'onde en barres posées sur une ligne, avec leur reflet : jouée en couleur, à venir en blanc cassé.
  * Un trait fin tant qu'elle n'est pas là ; elle pousse quand elle arrive.
  * @param at part déjà jouée, lue au moment de dessiner
- * @param pulse de 0 à 1 : l'onde se gonfle sous la tête de lecture et un halo respire ; négatif : pas de tête
+ * @param pulse de 0 à 1 : l'onde se gonfle sous la tête de lecture ; négatif : pas de tête
  */
 @Composable
 fun Wave(outline: Outline?, modifier: Modifier, small: Boolean = false, pulse: () -> Float = { -1f }, at: () -> Float) {
@@ -89,42 +89,39 @@ fun Wave(outline: Outline?, modifier: Modifier, small: Boolean = false, pulse: (
         } else {
             bars(morph, run.value, head, beat, small)
         }
-        if (beat >= 0f && head > 0f) {
-            val x = size.width * head
-            val w = 16.dp.toPx()
-            val glow = 0.03f + 0.08f * beat
-            drawRect(
-                Brush.horizontalGradient(0f to Color.Transparent, 0.5f to Color.White.copy(alpha = glow), 1f to Color.Transparent, startX = x - w, endX = x + w),
-                Offset(x - w, 0f), Size(w * 2, size.height),
-            )
-            drawRect(Bone, Offset(x - 1.dp.toPx(), 0f), Size(2.dp.toPx(), size.height))
-        }
     }
 }
 
 /** Des barres calées sur les pixels, toutes pareilles : le plus fort de leur tranche, pour que les coups restent nets. */
 private fun DrawScope.bars(m: Morph, t: Float, head: Float, beat: Float, small: Boolean) {
-    val mid = (size.height / 2).roundToInt().toFloat()
-    val wide = (if (small) 1.5.dp else 2.dp).toPx().roundToInt().coerceAtLeast(1)
+    val base = (size.height * BASELINE).roundToInt().toFloat()
+    val down = size.height - base - 1
+    val wide = 2.dp.toPx().roundToInt().coerceAtLeast(1)
     val step = wide + 1.dp.toPx().roundToInt().coerceAtLeast(1)
     val n = (size.width / step).toInt()
     val x0 = size.width * head
     val reach = 20.dp.toPx()
-    val blend = if (small) 1f else 26.dp.toPx()
-    val dim = if (small) 0.28f else 0.55f
+    val idle = if (small) 0.80f else 0.90f
+    val played = Brush.verticalGradient(0f to WARM, 1f to Flame, startY = 0f, endY = base)
     for (i in 0 until n) {
         val x = (i * step).toFloat()
         val near = (x - x0) / reach
-        val swell = if (beat >= 0f) 1f + 0.10f * (0.5f + 0.5f * beat) * exp(-near * near) else 1f
-        val d = if (head <= 0f) 0f else if (head >= 1f) 1f else (0.5f - (x - x0) / blend).coerceIn(0f, 1f)
-        val dark = dim * (1f - d * d * (3 - 2 * d))
+        val swell = if (beat >= 0f) 1f + 0.08f * (0.5f + 0.5f * beat) * exp(-near * near) else 1f
+        val done = if (head > 0f) ((x0 - x) / step).coerceIn(0f, 1f) else 0f
         val from = i * POINTS / n
         val to = ((i + 1) * POINTS / n).coerceIn(from + 1, POINTS)
-        for (b in BANDS) {
-            var v = 0f
-            for (j in from until to) v = maxOf(v, m.at(j, b.k, t))
-            val h = (v * mid * swell).coerceAtMost(mid).roundToInt().coerceAtLeast(1).toFloat()
-            drawRect(lerp(b.color, Crypt, dark), Offset(x, mid - h), Size(wide.toFloat(), h * 2))
+        var v = 0f
+        for (j in from until to) for (k in 0..2) v = maxOf(v, m.at(j, k, t))
+        v = (v * swell).coerceAtMost(1f)
+        val h = (v * base).roundToInt().coerceAtLeast(1).toFloat()
+        val low = (v * down).roundToInt().coerceAtLeast(1).toFloat()
+        if (done < 1f) {
+            drawRect(Bone.copy(alpha = idle), Offset(x, base - h), Size(wide.toFloat(), h))
+            drawRect(Bone.copy(alpha = idle * 0.36f), Offset(x, base + 1), Size(wide.toFloat(), low))
+        }
+        if (done > 0f) {
+            drawRect(played, Offset(x, base - h), Size(wide.toFloat(), h), alpha = done)
+            drawRect(Flame.copy(alpha = 0.40f * done), Offset(x, base + 1), Size(wide.toFloat(), low))
         }
     }
 }

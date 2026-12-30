@@ -23,6 +23,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
@@ -175,40 +181,68 @@ fun PlayFace(env: Env, item: Item, playing: Boolean, size: Dp, onPlay: () -> Uni
 }
 
 /**
- * La ligne d'un morceau. Un appui ouvre sa fiche ; seule l'icône de lecture, sur la pochette, le lance ou le met en pause.
+ * Un morceau en carte : grande pochette, bouton de lecture, artiste et titre, son onde, son genre. Un appui ouvre sa fiche ;
+ * seul le bouton de lecture le lance ou le met en pause.
  * @param extra un bouton de plus à droite, avant la flamme
  */
 @Composable
-fun TrackRow(env: Env, item: Item, lit: Boolean, playing: Boolean, onOpen: () -> Unit, onPlay: () -> Unit, onFlame: () -> Unit, extra: (@Composable () -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        PlayFace(env, item, playing, 52.dp, onPlay)
+fun TrackCard(env: Env, item: Item, lit: Boolean, playing: Boolean, onOpen: () -> Unit, onPlay: () -> Unit, onFlame: () -> Unit, extra: (@Composable () -> Unit)? = null) {
+    val going = playing && env.link.state.collectAsStateWithLifecycle().value.playing
+    Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 12.dp, end = 12.dp, top = 9.dp, bottom = 9.dp)) {
+        Face(env, item, Modifier.size(112.dp))
         Spacer(Modifier.width(12.dp))
-        val words: @Composable (Modifier) -> Unit = { m ->
-            Column(m) {
-                Text(item.title.ifEmpty { "Sans titre" }, color = if (playing) Flame else Bone, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val under = listOf(item.artist, item.duration).filter { it.isNotEmpty() }.joinToString("  ·  ")
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (under.isNotEmpty()) Text(under, Modifier.weight(1f, fill = false).padding(end = 10.dp), color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    GenreTag(item)
+        Column(Modifier.weight(1f).height(112.dp)) {
+            Row(Modifier.height(42.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconTap(if (going) Glyph.PAUSE else Glyph.PLAY, if (going) "Pause" else "Écouter ${item.title}", if (playing) OnFlame else Crypt, if (playing) Flame else Bone, size = 38.dp, icon = 20.dp) {
+                    if (playing) env.link.toggle() else onPlay()
                 }
+                Spacer(Modifier.width(10.dp))
+                Names(item, playing, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(4.dp))
+            CardWave(env, item, playing, Modifier.fillMaxWidth().height(36.dp))
+            Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { GenreTag(item) }
+                if (item.duration.isNotEmpty()) Text(item.duration, Modifier.padding(horizontal = 6.dp), color = Muted, fontSize = 13.sp)
+                if (extra != null) extra()
+                FlameTap(lit, size = 36.dp, onClick = onFlame)
             }
         }
-        val wave: @Composable (Modifier) -> Unit = { m ->
-            Wave(outline(env, item), m.padding(vertical = 2.dp), small = true) { if (playing) 1f else 0f }
+    }
+}
+
+/** L'onde d'une carte ; celle du morceau en cours se remplit. */
+@Composable
+private fun CardWave(env: Env, item: Item, playing: Boolean, modifier: Modifier) {
+    var at by remember(item.key) { mutableStateOf(0f) }
+    LaunchedEffect(item.key, playing) {
+        while (playing) {
+            val (pos, total) = env.link.progress()
+            at = if (total > 0) (pos.toFloat() / total).coerceIn(0f, 1f) else 0f
+            delay(500)
         }
-        // la place se partage : l'onde à côté du titre quand la ligne est longue, dessous sinon
-        BoxWithConstraints(Modifier.weight(1f)) {
-            if (maxWidth > 420.dp) Row(verticalAlignment = Alignment.CenterVertically) {
-                words(Modifier.weight(0.42f))
-                Spacer(Modifier.width(14.dp))
-                wave(Modifier.weight(0.58f).height(44.dp))
-            } else Column {
-                words(Modifier)
-                wave(Modifier.fillMaxWidth().height(28.dp))
-            }
-        }
+    }
+    Wave(outline(env, item), modifier, small = true) { if (playing) at else 0f }
+}
+
+/** L'artiste, puis le titre en gras. */
+@Composable
+fun Names(item: Item, playing: Boolean, modifier: Modifier = Modifier, under: String = "") = Column(modifier) {
+    val who = listOf(item.artist, under).filter { it.isNotEmpty() }.joinToString("  ·  ")
+    if (who.isNotEmpty()) Text(who, color = Muted, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(item.title.ifEmpty { "Sans titre" }, color = if (playing) Flame else Bone, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+/** Une ligne de liste, courte : sa petite pochette, qui seule lance, l'artiste et le titre. */
+@Composable
+fun TrackRow(env: Env, item: Item, lit: Boolean, playing: Boolean, onOpen: () -> Unit, onPlay: () -> Unit, onFlame: () -> Unit, extra: (@Composable () -> Unit)? = null, after: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 12.dp, end = 4.dp, top = 3.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        PlayFace(env, item, playing, 46.dp, onPlay)
+        Spacer(Modifier.width(12.dp))
+        Names(item, playing, Modifier.weight(1f), item.duration)
         if (extra != null) extra()
         FlameTap(lit, onClick = onFlame)
+        if (after != null) after()
     }
 }
 

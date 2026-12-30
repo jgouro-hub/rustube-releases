@@ -57,14 +57,15 @@ import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
 
-/** Une liste de morceaux : la ligne ouvre la fiche, le bouton joue la liste à partir de là. */
+/** Une liste de morceaux, en cartes ou en lignes courtes (`compact`) : un appui ouvre la fiche, le bouton joue la liste à partir de là. */
 @Composable
-fun Tracks(env: Env, lib: Library, play: PlayState, items: List<Item>, modifier: Modifier = Modifier, top: (@Composable () -> Unit)? = null, more: (LazyListScope.() -> Unit)? = null, extra: (@Composable (Item) -> Unit)? = null) {
+fun Tracks(env: Env, lib: Library, play: PlayState, items: List<Item>, modifier: Modifier = Modifier, top: (@Composable () -> Unit)? = null, more: (LazyListScope.() -> Unit)? = null, extra: (@Composable (Item) -> Unit)? = null, compact: Boolean = false) {
     val now = play.current?.key
     LazyColumn(modifier.fillMaxSize()) {
         if (top != null) item { top() }
         itemsIndexed(items) { i, item ->
-            TrackRow(
+            if (compact) TrackRow(env, item, lib.isLit(item), item.key == now, onOpen = { env.open(Screen.Card(item)) }, onPlay = { env.play(items, i) }, onFlame = { env.flame(item) }, extra = { extra?.invoke(item) })
+            else TrackCard(
                 env, item, lib.isLit(item), item.key == now,
                 onOpen = { env.open(Screen.Card(item)) },
                 onPlay = { env.play(items, i) },
@@ -510,17 +511,10 @@ fun PlayerScreen(env: Env, lib: Library, play: PlayState) {
                 }
             }
             itemsIndexed(play.queue) { i, q ->
-                Row(Modifier.fillMaxWidth().clickable { env.open(Screen.Card(q)) }.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PlayFace(env, q, i == play.index, 44.dp) { env.link.jump(i) }
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-                        Text(q.title, color = if (i == play.index) Flame else Bone, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(q.artist, color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    FlameTap(lib.isLit(q)) { env.flame(q) }
+                TrackRow(env, q, lib.isLit(q), i == play.index, onOpen = { env.open(Screen.Card(q)) }, onPlay = { env.link.jump(i) }, onFlame = { env.flame(q) }, after = {
                     if (i != play.index) IconTap(Glyph.CLOSE, "Retirer de la file", Muted, icon = 18.dp) { env.link.remove(i) }
                     else Spacer(Modifier.size(44.dp))
-                }
+                })
             }
         }
     }

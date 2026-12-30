@@ -105,7 +105,7 @@ fun DiscScreen(env: Env, lib: Library, play: PlayState, r: Release, who: String)
     val list = songs.orEmpty()
     val left = list.filter { !lib.isHad(it) && !lib.isWished(it) }
     Paged(env, 1.15f, { m -> Hero(listOf(r.cover).filter { it.isNotEmpty() }, r.title, who, m) { env.open(Screen.Artist(who)) } }) { hero ->
-        Tracks(env, lib, play, list, top = {
+        Tracks(env, lib, play, list, compact = true, top = {
             Column {
                 hero?.invoke()
                 Column(Modifier.padding(horizontal = 14.dp)) {

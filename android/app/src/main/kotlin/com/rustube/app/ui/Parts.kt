@@ -134,30 +134,39 @@ fun WaveBar(env: Env, play: PlayState, item: Item, height: Dp = 72.dp) {
         dragging?.let { if (length > 0) env.link.seek((it * length).toLong()) }
         dragging = null
     }
+    val second by remember { derivedStateOf { ((dragging?.let { it * progress.second }?.toLong() ?: progress.first) / 1000).coerceAtLeast(0L) } }
+    val whole by remember { derivedStateOf { progress.second / 1000 } }
     Column {
-        Wave(
-            outline,
-            Modifier.fillMaxWidth().height(height).semantics { contentDescription = "Avancer dans le morceau" }
-                .pointerInput(item.key) { detectTapGestures { x -> val to = (x.x / size.width).coerceIn(0f, 1f); if (length > 0) env.link.seek((to * length).toLong()) } }
-                .pointerInput(item.key) {
-                    detectHorizontalDragGestures(onDragEnd = { go() }, onDragCancel = { dragging = null }) { c, _ -> (c.position.x / size.width).coerceIn(0f, 1f).let { dragging = it; head = it } }
-                },
-            pulse = { breath },
-        ) { head.coerceAtLeast(0f) }
+        Box {
+            Wave(
+                outline,
+                Modifier.fillMaxWidth().height(height).semantics { contentDescription = "Avancer dans le morceau" }
+                    .pointerInput(item.key) { detectTapGestures { x -> val to = (x.x / size.width).coerceIn(0f, 1f); if (length > 0) env.link.seek((to * length).toLong()) } }
+                    .pointerInput(item.key) {
+                        detectHorizontalDragGestures(onDragEnd = { go() }, onDragCancel = { dragging = null }) { c, _ -> (c.position.x / size.width).coerceIn(0f, 1f).let { dragging = it; head = it } }
+                    },
+                pulse = { breath },
+            ) { head.coerceAtLeast(0f) }
+            // les temps posés au pied de l'onde
+            Box(Modifier.fillMaxWidth().height(height * BASELINE)) {
+                Tag(Durations.show(second).ifEmpty { "0:00" }, Flame, Modifier.align(Alignment.BottomStart))
+                Tag(if (whole > 0) Durations.show(whole) else item.duration, Bone, Modifier.align(Alignment.BottomEnd))
+            }
+        }
         if (outline != null && outline.parts.isNotEmpty()) {
             val here by remember(outline) { derivedStateOf { outline.parts.indexOfFirst { head >= it.from && head < it.to } } }
             Spacer(Modifier.height(4.dp))
             PartStrip(outline, here) { if (length > 0) env.link.seek((it.from * length).toLong()) }
             Spacer(Modifier.height(4.dp))
         }
-        val second by remember { derivedStateOf { ((dragging?.let { it * progress.second }?.toLong() ?: progress.first) / 1000).coerceAtLeast(0L) } }
-        val whole by remember { derivedStateOf { progress.second / 1000 } }
-        Row(Modifier.fillMaxWidth()) {
-            Hint(Durations.show(second).ifEmpty { "0:00" }, Modifier.weight(1f))
-            if (outline != null && outline.bpm > 0) Hint("${outline.bpm.roundToInt()} BPM", Modifier.weight(1f))
-            Hint(if (whole > 0) Durations.show(whole) else item.duration)
-        }
+        if (outline != null && outline.bpm > 0) Hint("${outline.bpm.roundToInt()} BPM", Modifier.align(Alignment.End))
     }
+}
+
+/** Un temps dans sa petite étiquette noire. */
+@Composable
+private fun Tag(text: String, color: Color, modifier: Modifier) {
+    if (text.isNotEmpty()) Text(text, modifier.background(Color.Black.copy(alpha = 0.85f)).padding(horizontal = 4.dp), color = color, fontSize = 11.sp, lineHeight = 15.sp)
 }
 
 /** Les parties du morceau, à leur place sous l'onde ; leur nom quand il tient. `now` : celle qu'on entend, -1 s'il n'y en a pas. */
