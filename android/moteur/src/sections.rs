@@ -4,7 +4,7 @@
 use crate::couplets::{self, Mel, Part};
 
 /// À augmenter quand les sections trouvées changent : celles déjà gardées sont alors refaites.
-pub const VERSION: i64 = 2;
+pub const VERSION: i64 = 4;
 
 /// Au-delà, c'est un mix : pas de tempo unique.
 const MAX: f32 = 15.0 * 60.0;
@@ -31,15 +31,16 @@ pub enum Kind {
 }
 
 impl Kind {
+    /// Les mêmes noms que djay.
     pub fn name(self) -> &'static str {
         match self {
             Kind::Intro => "Intro",
             Kind::Groove => "Groove",
             Kind::Break => "Break",
             Kind::Breakdown => "Breakdown",
-            Kind::Verse => "Couplet",
-            Kind::Chorus => "Refrain",
-            Kind::Build => "Montée",
+            Kind::Verse => "Verse",
+            Kind::Chorus => "Chorus",
+            Kind::Build => "Buildup",
             Kind::Drop => "Drop",
             Kind::Outro => "Outro",
         }
@@ -118,6 +119,19 @@ impl Shape {
     }
 }
 
+/// La grille trouvée par l'analyse : elle n'est pas dans la forme rangée, on la demande à part.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Grid {
+    /// Durée d'un temps, en secondes.
+    pub beat: f32,
+    /// Un « 1 » : le premier de la grille, en secondes depuis le début.
+    pub one: f32,
+    /// Ce que vaut chacune des quatre places de la mesure comme « 1 », à partir de celle retenue.
+    pub scores: [f32; 4],
+    /// La durée écoutée, en secondes : celle sur laquelle les sections sont comptées de 0 à 1.
+    pub total: f32,
+}
+
 /// Écoute le morceau en même temps que l'onde : le niveau de chaque bande, 100 fois par seconde.
 pub struct Ear {
     ch: usize,
@@ -169,6 +183,11 @@ impl Ear {
 
     /// `None` : trop court, trop long, ou pas de tempo assez net.
     pub fn shape(&self) -> Option<Shape> {
+        self.shape_and_grid().map(|x| x.0)
+    }
+
+    /// Les sections, et la grille sur laquelle elles ont été posées.
+    pub fn shape_and_grid(&self) -> Option<(Shape, Grid)> {
         analyse(&self.frames, self.hop as f32 / self.rate, &self.mel)
     }
 }
@@ -312,7 +331,38 @@ fn tempo(all: &[f32], low: &[f32], hop: f32) -> Option<(f64, f64)> {
     (n >= 2 && ok * 10 >= n * 6).then_some((beat, (k as f64 + 0.5) / N as f64 * beat))
 }
 
-fn analyse(frames: &[[f32; BANDS]], hop: f32, mel: &Mel) -> Option<Shape> {
+/// Le premier temps, calé sur la grosse caisse. Une basse à contretemps (hardtek, tribe) frappe parfois plus fort qu'elle ;
+/// mais seule la grosse caisse claque dans le médium, en retombe aussitôt et laisse le grave derrière elle.
+fn kick(db: &[[f32; BANDS]], beat: f64, first: f64, hop: f32) -> f64 {
+    const N: usize = 48;
+    let (mut sum, mut n) = ([[0.0f32; 2]; N], [0.0f32; N]);
+    for (i, f) in db.iter().enumerate() {
+        let k = (((i as f64 + 0.5 - first) / beat).rem_euclid(1.0) * N as f64) as usize % N;
+        sum[k][0] += f[1];
+        sum[k][1] += f[2];
+        n[k] += 1.0;
+    }
+    let ms = beat * hop as f64 * 1000.0;
+    // niveau moyen de `a` à `b` millisecondes après la place `at`, en part de temps
+    let mean = |band: usize, at: f64, a: i32, b: i32| {
+        let l: Vec<usize> = (a..b).step_by(3).map(|t| ((at + t as f64 / ms).rem_euclid(1.0) * N as f64) as usize % N).filter(|k| n[*k] > 0.0).collect();
+        l.iter().map(|k| sum[*k][band] / n[*k]).sum::<f32>() / l.len().max(1) as f32
+    };
+    // une hausse du grave partie du silence n'a pas de mesure : au-delà de 6 dB elle ne prouve rien de plus
+    let dive = |at: f64| (mean(1, at, 0, 35) - mean(1, at, 70, 130)) + (mean(0, at, 40, 110) - mean(0, at, -60, -10)).clamp(-6.0, 6.0);
+    let best = |at: f64| [-1.0, 0.0, 1.0].iter().map(|d| dive(at + d / N as f64)).fold(f32::MIN, f32::max);
+    let gain = best(0.5) - best(0.0);
+    if std::env::var("SECTIONS_DEBUG").is_ok() {
+        eprintln!("kick : à contretemps {gain:+.1}");
+    }
+    if gain > OFF { (first + beat / 2.0).rem_euclid(beat) } else { first }
+}
+
+/// De combien la grosse caisse doit être plus nette à contretemps pour y déplacer la grille, en décibels.
+/// Sur 88 vrais morceaux : 6 pour les deux mal calés, 1,5 au plus pour les autres.
+const OFF: f32 = 3.5;
+
+fn analyse(frames: &[[f32; BANDS]], hop: f32, mel: &Mel) -> Option<(Shape, Grid)> {
     let secs = frames.len() as f32 * hop;
     if !(MIN..MAX).contains(&secs) {
         return None;
@@ -327,6 +377,7 @@ fn analyse(frames: &[[f32; BANDS]], hop: f32, mel: &Mel) -> Option<Shape> {
     let db: Vec<[f32; BANDS]> = frames.iter().map(|f| f.map(|e| 10.0 * (e / loud + 1e-5).log10())).collect();
     let [all, low] = onsets(&db);
     let (beat, first) = tempo(&all, &low, hop)?;
+    let first = kick(&db, beat, first, hop);
 
     // un temps après l'autre : niveau de chaque bande, et coups
     let count = ((frames.len() as f64 - first) / beat) as usize;
@@ -335,13 +386,15 @@ fn analyse(frames: &[[f32; BANDS]], hop: f32, mel: &Mel) -> Option<Shape> {
     }
     let edge = |i: usize| ((first + i as f64 * beat) as usize).min(frames.len());
     let mean = |a: usize, b: usize, v: &dyn Fn(usize) -> f32| (a..b).map(v).sum::<f32>() / (b - a).max(1) as f32;
+    // un peu avant le temps : l'attaque fait partie de lui
+    let span = |i: usize| (edge(i).saturating_sub(3), edge(i + 1).saturating_sub(3).max(edge(i) + 1).min(frames.len()));
+    let power: Vec<[f32; BANDS]> = (0..count).map(|i| { let (a, b) = span(i); std::array::from_fn(|k| mean(a, b, &|j| frames[j][k]) / loud) }).collect();
     let mut feat: Vec<[f32; BANDS + 2]> = (0..count)
         .map(|i| {
-            // un peu avant le temps : l'attaque fait partie de lui
-            let (a, b) = (edge(i).saturating_sub(3), edge(i + 1).saturating_sub(3).max(edge(i) + 1).min(frames.len()));
+            let (a, b) = span(i);
             let mut f = [0.0; BANDS + 2];
             for (k, x) in f.iter_mut().enumerate().take(BANDS) {
-                *x = 10.0 * (mean(a, b, &|j| frames[j][k]) / loud + 1e-5).log10();
+                *x = 10.0 * (power[i][k] + 1e-5).log10();
             }
             f[BANDS] = mean(a, b, &|j| all[j]);
             f[BANDS + 1] = mean(a, b, &|j| low[j]);
@@ -369,10 +422,15 @@ fn analyse(frames: &[[f32; BANDS]], hop: f32, mel: &Mel) -> Option<Shape> {
     };
     let (tb, tl, tk) = (top(&bass), top(&level), top(&kicks).max(0.01));
     let body = body(&bass, &level, &high, &kicks);
-    let zones = zones(&body, &new);
+    // le « 1 » : la mesure le dit d'abord ; les coupes du morceau pris en entier, là où elles tombent, départagent
+    let free = cut(&new, true, true, None);
+    let mut votes = [0.0f32; 4];
+    free[1..free.len() - 1].iter().for_each(|c| votes[c % 4] += 1.0 / (free.len() - 2) as f32);
+    let (bar1, scores) = one(&power, votes);
+    let zones = zones(&body, &new, bar1);
     let mut cuts = vec![0];
     for z in &zones {
-        cuts.extend(cut(&new[z.a..z.b], z.a == 0, z.b == count).iter().skip(1).map(|c| z.a + c));
+        cuts.extend(cut(&new[z.a..z.b], z.a == 0, z.b == count, Some((bar1 + 4 - z.a % 4) % 4)).iter().skip(1).map(|c| z.a + c));
     }
     let segs: Vec<Seg> = cuts
         .windows(2)
@@ -408,9 +466,9 @@ fn analyse(frames: &[[f32; BANDS]], hop: f32, mel: &Mel) -> Option<Shape> {
             eprintln!("  {:>4} +{:<3} {:7} basses {:5.1} niveau {:5.1} kick {:.2} monte {:4.1}", s.a, s.b - s.a, k.name(), s.bass, s.level, s.kick, s.rise);
         }
     }
-    // le « 1 » : là où tombent le plus de coupes du morceau pris en entier
-    let cuts = cut(&new, true, true);
-    let bar1 = (0..4).max_by_key(|p| cuts[1..cuts.len() - 1].iter().filter(|c| **c % 4 == *p).count() * 4 + 3 - p).unwrap_or(0);
+    if std::env::var("SECTIONS_DEBUG").is_ok() {
+        eprintln!("GRILLE {} {} {count} {bar1}", first * hop as f64, beat * hop as f64);
+    }
     let beats: Vec<f32> = (bar1..=count).map(|i| ((first + i as f64 * beat) * hop as f64) as f32).collect();
     let song = mel.parts(&beats);
     if let (Some(s), Ok(p)) = (&song, std::env::var("SECTIONS_DUMP")) {
@@ -444,7 +502,46 @@ fn analyse(frames: &[[f32; BANDS]], hop: f32, mel: &Mel) -> Option<Shape> {
         s.kind = Kind::Breakdown;
     }
     // d'un seul bloc : son tempo et ses phrases restent utiles
-    (list.len() > 1 || list[0].kind == Kind::Groove).then_some(Shape { bpm: (60.0 / (beat * hop as f64)) as f32, list })
+    let grid = Grid { beat: (beat * hop as f64) as f32, one: ((first + bar1 as f64 * beat) * hop as f64) as f32, scores: std::array::from_fn(|k| scores[(bar1 + k) % 4]), total: (end * hop as f64) as f32 };
+    (list.len() > 1 || list[0].kind == Kind::Groove).then_some((Shape { bpm: (60.0 / (beat * hop as f64)) as f32, list }, grid))
+}
+
+/// Ce qui trahit le « 1 », à chacune des quatre places de la mesure à partir de lui. Réglé sur 68 morceaux battus par Beat This!.
+/// Les graves y sont plus forts ; une cymbale y éclate, absente des deux mesures d'avant ; et les graves se taisent juste avant lui.
+const ONE: [[f32; 4]; 3] = [[0.346, -0.021, -0.149, -0.177], [0.772, -0.340, -0.347, -0.085], [-0.375, -0.047, -0.314, 0.736]];
+/// Ce que pèse l'avis des coupes face à celui de la mesure.
+const CUTS_SAY: f32 = 0.3;
+
+/// La place du « 1 » dans la mesure. `power` : le niveau de chaque bande à chaque temps ; `votes` : la part des coupes à chaque place.
+fn one(power: &[[f32; BANDS]], votes: [f32; 4]) -> (usize, [f32; 4]) {
+    let db = |x: f32| 10.0 * (x + 1e-4).log10();
+    let low: Vec<f32> = power.iter().map(|p| db(p[0] + p[1])).collect();
+    let high: Vec<f32> = power.iter().map(|p| db(p[BANDS - 1])).collect();
+    let all: Vec<f32> = power.iter().map(|p| db(p.iter().sum())).collect();
+    // ce qui dépasse le même temps des deux mesures d'avant
+    let more = |v: &[f32], i: usize, sign: f32| if i < 8 { 0.0 } else { (sign * v[i] - (sign * v[i - 4]).max(sign * v[i - 8])).max(0.0) };
+    let mut sum = [[0.0f32; 4]; 3];
+    let mut n = 0;
+    // par blocs de seize mesures ; un bloc presque muet ne dit rien
+    for a in (0..power.len().saturating_sub(63)).step_by(64) {
+        if all[a..a + 64].iter().sum::<f32>() / 64.0 < -30.0 {
+            continue;
+        }
+        n += 16;
+        for i in a..a + 64 {
+            sum[0][i % 4] += low[i];
+            sum[1][i % 4] += (more(&high, i, 1.0) - if i > 0 { more(&high, i - 1, 1.0) } else { 0.0 }).max(0.0);
+            sum[2][i % 4] += more(&low, i, -1.0);
+        }
+    }
+    let score: [f32; 4] = std::array::from_fn(|c| {
+        let bar: f32 = (0..3).map(|f| (0..4).map(|k| ONE[f][k] * sum[f][(c + k) % 4]).sum::<f32>()).sum();
+        bar / n.max(1) as f32 + CUTS_SAY * votes[c]
+    });
+    if std::env::var("SECTIONS_DEBUG").is_ok() {
+        eprintln!("un : mesure+coupes {score:.2?} coupes {votes:.2?}");
+    }
+    ((0..4).max_by(|a, b| score[*a].total_cmp(&score[*b]).then(b.cmp(a))).unwrap_or(0), score)
 }
 
 /// Un break devient un breakdown à partir de 12 mesures.
@@ -455,7 +552,7 @@ fn sing(blocks: &[(Part, usize, usize)], bar1: usize, count: usize, new: &[f32],
     // la mesure près : la coupe va là où le son change le plus
     let snap = |bar: usize| {
         let at = bar1 + bar * 4;
-        (at.saturating_sub(4)..=(at + 4).min(count - 1)).max_by(|a, b| { let w = |i: usize| new[i] - i.abs_diff(at) as f32 * 0.05; w(*a).total_cmp(&w(*b)) }).unwrap_or(at)
+        [at.saturating_sub(4), at, at + 4].into_iter().filter(|i| *i < count && i % 4 == bar1).max_by(|a, b| { let w = |i: usize| around(new, i) - i.abs_diff(at) as f32 * 0.05; w(*a).total_cmp(&w(*b)) }).unwrap_or(at.min(count - 1))
     };
     let known = |b: &&(Part, usize, usize)| b.0 != Part::Other;
     let first = blocks.iter().position(|b| known(&b)).unwrap_or(0);
@@ -526,7 +623,7 @@ struct Zone {
 }
 
 /// Le morceau en zones pleines et creuses. Un trou de moins de trois mesures est une respiration, pas un break.
-fn zones(body: &[f32], new: &[f32]) -> Vec<Zone> {
+fn zones(body: &[f32], new: &[f32], one: usize) -> Vec<Zone> {
     const TURN: f32 = 4.5;
     let n = body.len();
     let mut s = [body[0], -body[0]];
@@ -544,14 +641,13 @@ fn zones(body: &[f32], new: &[f32]) -> Vec<Zone> {
     }
     marks.reverse();
     let edges: Vec<usize> = (1..n).filter(|i| marks[*i] != marks[*i - 1]).collect();
-    let near = |i: usize| i.saturating_sub(5)..=(i + 5).min(n - 1);
-    let worth = |i: usize, j: usize| new[j] - i.abs_diff(j) as f32 * 0.04;
-    // les sections changent sur le « 1 » : la place dans la mesure qui convient au plus de bords
-    let one = (0..4).max_by(|p, q| { let f = |p: usize| edges.iter().map(|i| near(*i).filter(|j| j % 4 == p).map(|j| worth(*i, j)).fold(0.0, f32::max)).sum::<f32>(); f(*p).total_cmp(&f(*q)) }).unwrap_or(0);
+    // les sections changent sur le « 1 » : seuls les débuts de mesure sont candidats
+    let near = |i: usize| (i.saturating_sub(5)..=(i + 5).min(n - 1)).filter(|j| j % 4 == one);
+    let worth = |i: usize, j: usize| around(new, j) - i.abs_diff(j) as f32 * 0.04;
     let mut out: Vec<Zone> = Vec::new();
     for i in std::iter::once(0).chain(edges) {
         // au temps près : là où le son change le plus
-        let at = if i == 0 { 0 } else { near(i).max_by(|a, b| { let w = |j: usize| worth(i, j) * if j % 4 == one { 1.12 } else { 1.0 }; w(*a).total_cmp(&w(*b)) }).unwrap_or(i) };
+        let at = if i == 0 { 0 } else { near(i).max_by(|a, b| worth(i, *a).total_cmp(&worth(i, *b))).unwrap_or(i) };
         if let Some(z) = out.last_mut() {
             z.b = at.max(z.a + 1);
         }
@@ -571,15 +667,23 @@ fn zones(body: &[f32], new: &[f32]) -> Vec<Zone> {
     out
 }
 
-/// Les meilleures coupes : là où ça change, à des distances qui font des phrases. C'est elles qui trouvent le « 1 ».
-fn cut(new: &[f32], first: bool, last: bool) -> Vec<usize> {
+/// Le changement autour d'un début de mesure : son pic tombe parfois un temps à côté (une basse qui traîne, une levée).
+/// À deux temps, il est aussi près de la mesure voisine : il compte moins.
+fn around(new: &[f32], j: usize) -> f32 {
+    let at = |d: isize| new.get((j as isize + d).max(0) as usize).copied().unwrap_or(0.0);
+    [-1, 0, 1].into_iter().map(at).fold(0.0, f32::max).max(0.8 * at(-2)).max(0.8 * at(2))
+}
+
+/// Les meilleures coupes : là où ça change, à des distances qui font des phrases. `one` : la place du « 1 », seule permise.
+fn cut(new: &[f32], first: bool, last: bool, one: Option<usize>) -> Vec<usize> {
     let n = new.len();
     if n < 32 {
         return vec![0, n];
     }
     let m = new.iter().sum::<f32>() / n as f32;
     let d = (new.iter().map(|x| (x - m).powi(2)).sum::<f32>() / n as f32).sqrt().max(0.05);
-    let gain = |i: usize| (new[i] - m) / d - 1.1;
+    let gain = |i: usize| (if one.is_some() { around(new, i) } else { new[i] } - m) / d - 1.1;
+    let free = |i: usize| i == 0 || i == n || one.map_or(true, |p| i % 4 == p);
     let cost = |len: usize| -> f32 { match len {
         l if l % 32 == 0 => 0.0,
         l if l % 16 == 0 => 0.3,
@@ -589,7 +693,7 @@ fn cut(new: &[f32], first: bool, last: bool) -> Vec<usize> {
     } };
     let mut best = vec![(f32::MIN, 0usize); n + 1];
     best[0] = (0.0, 0);
-    for j in 16..=n {
+    for j in (16..=n).filter(|j| free(*j)) {
         for i in std::iter::once(0).chain(16..(j - 15).max(16)) {
             if j - i < 16 || best[i].0 == f32::MIN {
                 continue;
@@ -778,6 +882,114 @@ mod tests {
         let mut e = Ear::new(1, RATE);
         s.iter().for_each(|x| e.hear(*x));
         e.shape()
+    }
+
+    #[test]
+    fn a_loud_offbeat_bass_does_not_move_the_grid() {
+        let (bpm, tau) = (180.0f32, std::f32::consts::TAU);
+        let beat = 60.0 / bpm;
+        let mut out = Vec::new();
+        for i in 0..(RATE as f32 * beat * 384.0) as usize {
+            let t = i as f32 / RATE as f32;
+            let (n, f) = ((t / beat) as u32, (t / beat).fract() * beat);
+            // comme dans un vrai hardtek : la grosse caisse part de 450 Hz, plonge, tient un dixième de seconde et s'éteint ; après un silence,
+            // la basse entre d'un coup entre deux coups et tient jusqu'au suivant. Sa hausse, partie de rien, pèse plus lourd.
+            let dive = tau * (50.0 * f + 400.0 / 45.0 * (1.0 - (-45.0 * f).exp()));
+            let body = !(128..192).contains(&n);
+            let mut s = if body { 0.8 * dive.sin() * (-(f / 0.1).powi(4)).exp() } else { 0.05 * (tau * 440.0 * t).sin() };
+            if body && f > beat / 2.0 {
+                s += 0.3 * (tau * 90.0 * t).sin();
+            }
+            out.push(s);
+        }
+        let r = found(&out).unwrap();
+        let secs = out.len() as f32 / RATE as f32;
+        for s in &r.list[1..] {
+            let off = (s.from * secs / beat).rem_euclid(1.0);
+            assert!(off.min(1.0 - off) < 0.12, "{off} {r:?}");
+        }
+        assert!(r.list.len() >= 3, "{r:?}");
+    }
+
+    /// Un morceau de club dont les changements débordent de la mesure : la basse entre un temps avant le « 1 » (une levée),
+    /// et le dernier coup avant un break tombe sur son « 1 ». Seuls l'accent du « 1 » et la cymbale des débuts de phrase disent où il est.
+    fn spill(bpm: f32, lead: u32) -> (Vec<f32>, Vec<u32>) {
+        let (beat, tau) = (60.0 / bpm, std::f32::consts::TAU);
+        let mut seed = 3u32;
+        // (mesures, batterie et basse)
+        let parts = [(16u32, false), (32, true), (16, false), (32, true), (16, false), (16, true)];
+        let starts: Vec<u32> = parts.iter().scan(lead, |at, p| { *at += p.0 * 4; Some(*at - p.0 * 4) }).collect();
+        let total = lead + parts.iter().map(|p| p.0 * 4).sum::<u32>();
+        let full = |n: i64| n >= 0 && parts.iter().zip(&starts).any(|(p, a)| p.1 && (*a as i64..(*a + p.0 * 4) as i64).contains(&n));
+        let mut out = Vec::new();
+        for i in 0..(RATE as f32 * beat * total as f32) as usize {
+            let t = i as f32 / RATE as f32;
+            let (n, f) = ((t / beat) as i64, (t / beat).fract() * beat);
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            let hiss = (seed >> 16) as f32 / 32768.0 - 1.0;
+            let bar = (n - lead as i64).rem_euclid(4);
+            // la levée, et le coup qui reste au début du break
+            let on = full(n) || full(n + 1) || full(n - 1);
+            let mut s = 0.05 * (tau * 440.0 * t).sin() + 0.06 * hiss * (-((t / beat * 2.0).fract() * beat / 2.0) * 60.0).exp();
+            if on {
+                s += if bar == 0 { 0.8 } else { 0.55 } * (tau * 55.0 * f).sin() * (-f * 14.0).exp() + 0.25 * (tau * 80.0 * t).sin();
+            }
+            if full(n) && (n - lead as i64).rem_euclid(32) == 0 {
+                s += 0.3 * hiss * (-f * 8.0).exp();
+            }
+            out.push(s);
+        }
+        (out, starts)
+    }
+
+    #[test]
+    fn sections_start_on_the_one_even_when_the_change_spills_over() {
+        for (bpm, lead) in [(140.0, 2), (174.0, 3), (128.0, 1)] {
+            let (s, starts) = spill(bpm, lead);
+            let r = found(&s).unwrap();
+            let beats = s.len() as f32 / RATE as f32 / (60.0 / bpm);
+            assert!(r.list.len() >= 5, "{bpm} {r:?}");
+            for x in &r.list[1..] {
+                let at = x.from * beats;
+                let near = starts.iter().map(|b| (at - *b as f32).abs()).fold(f32::MAX, f32::min);
+                assert!(near < 0.3, "{bpm} : {:?} au temps {at}, pas sur un « 1 » {starts:?} : {r:?}", x.kind);
+            }
+        }
+    }
+
+    #[test]
+    fn the_one_is_read_in_the_bar() {
+        // les graves plus forts sur le « 1 », une cymbale au début de chaque phrase, un silence des graves juste avant
+        let level = |i: usize, one: usize| -> [f32; BANDS] {
+            let k = (i + 4 - one) % 4;
+            let low = if k == 0 { 1.0 } else if k == 3 && (i / 4) % 4 == 3 { 0.05 } else { 0.6 };
+            let crash = if k == 0 && ((i - one) / 4) % 8 == 0 && i >= one { 0.5 } else { 0.05 };
+            [low, low, 0.2, 0.1, 0.1, crash]
+        };
+        for at in 0..4 {
+            let power: Vec<[f32; BANDS]> = (0..256).map(|i| level(i, at)).collect();
+            assert_eq!(one(&power, [0.0; 4]).0, at);
+            // les coupes ne l'emportent pas sur une mesure nette
+            let mut votes = [0.0; 4];
+            votes[(at + 1) % 4] = 1.0;
+            assert_eq!(one(&power, votes).0, at);
+        }
+        // une mesure qui ne dit rien : les coupes décident
+        let flat = vec![[0.5; BANDS]; 256];
+        assert_eq!(one(&flat, [0.1, 0.2, 0.6, 0.1]).0, 2);
+    }
+
+    #[test]
+    fn cuts_only_on_the_one() {
+        // le changement culmine un temps après le « 1 » (la basse traîne) : la coupe revient sur lui
+        let mut new = vec![0.1f32; 160];
+        for (at, v) in [(65, 3.0), (64, 1.5), (66, 1.5), (97, 2.5), (96, 1.2)] {
+            new[at] = v;
+        }
+        assert_eq!(cut(&new, true, true, Some(0)), [0, 64, 96, 160]);
+        assert_eq!(cut(&new, true, true, None), [0, 65, 97, 160]);
+        // la mesure commence ailleurs : les mêmes pics n'y sont plus
+        assert!(cut(&new, true, true, Some(2)).iter().all(|c| *c == 0 || *c == 160 || c % 4 == 2));
     }
 
     #[test]

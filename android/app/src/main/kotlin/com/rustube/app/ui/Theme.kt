@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -34,7 +36,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -99,6 +103,7 @@ enum class Glyph(val path: String, val filled: Boolean) {
     AHEAD("M5,6 L12,12 L5,18 M12,6 L19,12 L12,18", false),
     DOWN("M12,4 V15 M7,10.5 L12,15.5 L17,10.5 M5,20 H19", false),
     WAITING("M4,12 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0 Z M12,7.5 V12 L15,14", false),
+    MORE("M10.3,5.5 a1.7,1.7 0 1,0 3.4,0 a1.7,1.7 0 1,0 -3.4,0 Z M10.3,12 a1.7,1.7 0 1,0 3.4,0 a1.7,1.7 0 1,0 -3.4,0 Z M10.3,18.5 a1.7,1.7 0 1,0 3.4,0 a1.7,1.7 0 1,0 -3.4,0 Z", true),
     CLOUD("M7,18 H17 a4,4 0 0,0 0.5,-7.9 a5.5,5.5 0 0,0 -10.6,1.2 A3.5,3.5 0 0,0 7,18 Z", false),
 }
 
@@ -181,39 +186,44 @@ fun PlayFace(env: Env, item: Item, playing: Boolean, size: Dp, onPlay: () -> Uni
 }
 
 /**
- * Un morceau en carte : grande pochette, bouton de lecture, artiste et titre, son onde, son genre. Un appui ouvre sa fiche ;
- * seul le bouton de lecture le lance ou le met en pause.
+ * Un morceau en petite bannière : la photo de l'artiste au fond, la pochette, le titre, et l'onde sur toute la largeur.
+ * Un appui ouvre sa fiche ; seul le bouton de lecture le lance ou le met en pause.
  * @param extra un bouton de plus à droite, avant la flamme
  */
 @Composable
 fun TrackCard(env: Env, item: Item, lit: Boolean, playing: Boolean, onOpen: () -> Unit, onPlay: () -> Unit, onFlame: () -> Unit, extra: (@Composable () -> Unit)? = null) {
     val going = playing && env.link.state.collectAsStateWithLifecycle().value.playing
-    Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 12.dp, end = 12.dp, top = 9.dp, bottom = 9.dp)) {
-        Face(env, item, Modifier.size(112.dp))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f).height(112.dp)) {
-            Row(Modifier.height(42.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconTap(if (going) Glyph.PAUSE else Glyph.PLAY, if (going) "Pause" else "Écouter ${item.title}", if (playing) OnFlame else Crypt, if (playing) Flame else Bone, size = 38.dp, icon = 20.dp) {
-                    if (playing) env.link.toggle() else onPlay()
+    Box(Modifier.padding(horizontal = 10.dp, vertical = 5.dp).clip(RoundedCornerShape(12.dp)).background(Slab).clickable(onClick = onOpen)) {
+        Face(env, item, Modifier.matchParentSize(), corner = 12.dp)
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.52f), 0.5f to Color.Black.copy(alpha = 0.60f), 1f to Color.Black.copy(alpha = 0.88f))))
+        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 8.dp)) {
+            Row(Modifier.fillMaxWidth().height(72.dp)) {
+                Cover(env, item, Modifier.size(72.dp), corner = 6.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(item.title.ifEmpty { "Sans titre" }, color = if (playing) lerp(Flame, Color.White, 0.2f) else Bone, fontFamily = Sora, fontSize = 16.sp, lineHeight = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(item.artist, color = Bone.copy(alpha = 0.82f), fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconTap(if (going) Glyph.PAUSE else Glyph.PLAY, if (going) "Pause" else "Écouter ${item.title}", if (playing) OnFlame else Crypt, if (playing) Flame else Bone, size = 34.dp, icon = 18.dp) {
+                            if (playing) env.link.toggle() else onPlay()
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Box(Modifier.weight(1f)) { GenreTag(item) }
+                        if (extra != null) extra()
+                        FlameTap(lit, size = 34.dp, onClick = onFlame)
+                        MoreTap(env, item, 34.dp)
+                    }
                 }
-                Spacer(Modifier.width(10.dp))
-                Names(item, playing, Modifier.weight(1f))
             }
             Spacer(Modifier.height(4.dp))
-            CardWave(env, item, playing, Modifier.fillMaxWidth().height(36.dp))
-            Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { GenreTag(item) }
-                if (item.duration.isNotEmpty()) Text(item.duration, Modifier.padding(horizontal = 6.dp), color = Muted, fontSize = 13.sp)
-                if (extra != null) extra()
-                FlameTap(lit, size = 36.dp, onClick = onFlame)
-            }
+            CardWave(env, item, playing)
         }
     }
 }
 
-/** L'onde d'une carte ; celle du morceau en cours se remplit. */
+/** L'onde d'une carte, le nom de ses sections dessous ; celle du morceau en cours se remplit. */
 @Composable
-private fun CardWave(env: Env, item: Item, playing: Boolean, modifier: Modifier) {
+private fun CardWave(env: Env, item: Item, playing: Boolean) {
     var at by remember(item.key) { mutableStateOf(0f) }
     LaunchedEffect(item.key, playing) {
         while (playing) {
@@ -222,7 +232,39 @@ private fun CardWave(env: Env, item: Item, playing: Boolean, modifier: Modifier)
             delay(500)
         }
     }
-    Wave(outline(env, item), modifier, small = true) { if (playing) at else 0f }
+    val o = outline(env, item)
+    Box {
+        Wave(o, Modifier.fillMaxWidth().height(46.dp), small = true) { if (playing) at else 0f }
+        Box(Modifier.fillMaxWidth().height(lineOf(46.dp))) { Tag(item.duration, Bone, Modifier.align(Alignment.BottomEnd)) }
+    }
+    PartNames(o, if (playing) o?.parts?.indexOfFirst { at >= it.from && at < it.to } ?: -1 else -1)
+}
+
+/** Ce qu'on peut faire d'un morceau, où qu'il soit. */
+@Composable
+fun MoreTap(env: Env, item: Item, size: Dp = 40.dp) {
+    val lib = LocalLibrary.current
+    var open by remember(item.key) { mutableStateOf(false) }
+    var picking by remember(item.key) { mutableStateOf(false) }
+    var wishing by remember(item.key) { mutableStateOf(false) }
+    val full = env.g.repo.complete(item)
+    Box {
+        IconTap(Glyph.MORE, "Autres actions pour ${item.title}", Muted, size = size, icon = 20.dp) { open = true }
+        DropdownMenu(open, { open = false }, containerColor = Slab) {
+            @Composable
+            fun line(text: String, act: () -> Unit) = DropdownMenuItem({ Text(text, color = Bone, fontSize = 16.sp) }, { open = false; act() })
+            line("Ajouter à une playlist") { picking = true }
+            line("Lire ensuite") { env.link.playNext(full); env.note("Il passera juste après.") }
+            line("Ajouter à la file") { env.link.enqueue(full); env.note("Ajouté à la fin de la file.") }
+            if (!lib.isHad(item)) {
+                if (lib.isWished(item)) line("Ne plus télécharger") { env.act("Retiré de la file.") { env.g.repo.unwish(item.key) } }
+                else line("Télécharger sur le PC") { if (lib.genres.isEmpty() || lib.homeOf(item.artist).isNotEmpty()) env.wish(lib, full) else wishing = true }
+            }
+            line("Ouvrir sa fiche") { env.open(Screen.Card(item)) }
+        }
+    }
+    if (picking) PlaylistPicker(env, lib, full) { picking = false }
+    if (wishing) WishDialog(env, lib, full) { wishing = false }
 }
 
 /** L'artiste, puis le titre en gras. */
@@ -242,6 +284,7 @@ fun TrackRow(env: Env, item: Item, lit: Boolean, playing: Boolean, onOpen: () ->
         Names(item, playing, Modifier.weight(1f), item.duration)
         if (extra != null) extra()
         FlameTap(lit, onClick = onFlame)
+        MoreTap(env, item)
         if (after != null) after()
     }
 }

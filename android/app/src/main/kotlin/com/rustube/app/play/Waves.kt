@@ -18,6 +18,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -29,7 +30,7 @@ import okhttp3.Request
  * moteur, et ne garde que le dessin (moins de 1 Ko).
  */
 class Waves(context: Context, private val locator: Locator, private val http: OkHttpClient, private val scope: CoroutineScope) {
-    private val made = File(context.cacheDir, "ondes3").also { File(context.cacheDir, "ondes2").deleteRecursively() }
+    private val made = File(context.cacheDir, "ondes4").also { listOf("ondes2", "ondes3").forEach { old -> File(context.cacheDir, old).deleteRecursively() } }
     private val sent = File(context.filesDir, "ondes-pc")
     private val out = MutableStateFlow<Map<String, Outline>>(emptyMap())
     /** Ce que les PC ont envoyé, pas encore décodé. */
@@ -38,6 +39,7 @@ class Waves(context: Context, private val locator: Locator, private val http: Ok
     private val failed = HashSet<String>()
     private val whole = HashSet<String>()
     private var job: Job? = null
+    private var side: Job? = null
     private var doing = ""
     private var next: List<Item> = emptyList()
 
@@ -80,12 +82,14 @@ class Waves(context: Context, private val locator: Locator, private val http: Ok
 
     private fun show(key: String, o: Outline, all: Boolean = true) {
         if (all) whole.add(key)
-        out.value = out.value + (key to o)
+        out.update { it + (key to o) }
     }
 
     /** Un morceau joue : son onde d'abord, puis celles des suivants, pour qu'elles soient là quand on y arrive. */
     fun play(items: List<Item>) {
         next = items
+        // un raté du réseau n'est pas définitif
+        if (job?.isActive != true) items.firstOrNull()?.let { failed.remove(it.key) }
         if (job?.isActive == true && items.any { it.key == doing } && items.firstOrNull()?.let { it.key == doing || it.key in whole } == true) return
         job?.cancel()
         job = scope.launch {
@@ -97,6 +101,13 @@ class Waves(context: Context, private val locator: Locator, private val http: Ok
             }
             doing = ""
         }
+    }
+
+    /** Sa fiche est ouverte : son onde, quitte à l'écouter ici. Une seule à la fois. */
+    fun want(item: Item) {
+        side?.cancel()
+        if (item.key in whole || item.key == doing) return
+        side = scope.launch { withContext(Dispatchers.IO) { find(item) ?: make(item) }?.let { show(item.key, it) } }
     }
 
     private suspend fun make(item: Item): Outline? = try {

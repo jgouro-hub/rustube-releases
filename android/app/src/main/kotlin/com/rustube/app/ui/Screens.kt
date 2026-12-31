@@ -52,6 +52,8 @@ import com.rustube.core.Library
 import com.rustube.core.Recents
 import com.rustube.core.Neighbor
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
@@ -266,7 +268,7 @@ fun NameDialog(lib: Library, verb: String, genre: String, onClose: () -> Unit, o
                 GenrePick(lib, dir) { dir = if (it == dir) "" else it }
             }
         },
-        confirmButton = { MainButton(verb) { onDone(name, dir) } },
+        confirmButton = { if (name.isNotBlank() && (dir.isNotEmpty() || lib.genres.isEmpty())) MainButton(verb) { onDone(name, dir) } },
         dismissButton = { PlainButton("Annuler") { onClose() } },
         containerColor = Slab,
     )
@@ -309,24 +311,32 @@ fun CardScreen(env: Env, lib: Library, play: PlayState, item: Item) {
     val heard = lib.isHeard(item)
     val inLists = remember(item, lib) { lib.listsWith(item.key) }
     var wishing by remember { mutableStateOf(false) }
+    val low = lying()
+    // sa fiche est ouverte : si aucun PC n'a envoyé son onde, le téléphone la fait
+    LaunchedEffect(item.key) { delay(400); env.g.waves.want(full) }
+    val wave: @Composable () -> Unit = {
+        if (play.current?.key == item.key) WaveBar(env, play, item, 64.dp, bpm = false)
+        else {
+            val o = outline(env, full)
+            Column {
+                Box {
+                    Wave(o, Modifier.fillMaxWidth().height(64.dp)) { 0f }
+                    Box(Modifier.fillMaxWidth().height(lineOf(64.dp))) { Tag(item.duration, Bone, Modifier.align(Alignment.BottomEnd)) }
+                }
+                PartNames(o)
+            }
+        }
+    }
     Paged(env, 1.15f, { m ->
-        Hero(covers(full.video), item.title.ifEmpty { "Sans titre" }, item.artist, m) { env.open(Screen.Artist(com.rustube.core.Keys.splitArtists(item.artist).firstOrNull() ?: item.artist)) }
+        Hero(covers(full.video), item.title.ifEmpty { "Sans titre" }, item.artist, m, foot = if (low) null else wave) { env.open(Screen.Artist(com.rustube.core.Keys.splitArtists(item.artist).firstOrNull() ?: item.artist)) }
     }) { hero ->
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         hero?.invoke()
         run {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 Spacer(Modifier.height(6.dp))
-                if (play.current?.key == item.key) WaveBar(env, play, item, 60.dp)
-                else {
-                    val o = outline(env, full)
-                    Wave(o, Modifier.fillMaxWidth().height(60.dp)) { 0f }
-                    if (o != null && o.parts.isNotEmpty()) {
-                        Spacer(Modifier.height(4.dp))
-                        PartStrip(o, -1) { }
-                    }
-                }
-                if (item.duration.isNotEmpty()) Hint(item.duration, Modifier.padding(top = 6.dp))
+                if (low) wave()
+                outline(env, full)?.bpm?.takeIf { it > 0 }?.let { Hint("${it.roundToInt()} BPM", Modifier.padding(top = 6.dp)) }
                 Spacer(Modifier.height(12.dp))
                 if (lib.genres.isNotEmpty()) {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { GenreChips(env, lib, full) }
@@ -371,32 +381,46 @@ fun CardScreen(env: Env, lib: Library, play: PlayState, item: Item) {
 
 /** Choisir la playlist où ranger un morceau, ou en créer une. */
 @Composable
-private fun PlaylistPicker(env: Env, lib: Library, track: Item, onClose: () -> Unit) {
+internal fun PlaylistPicker(env: Env, lib: Library, track: Item, onClose: () -> Unit) {
     var name by remember { mutableStateOf("") }
+    // celles de son genre ; les autres sur demande
+    val own = lib.genreOf(track)
+    var genre by remember { mutableStateOf(own) }
+    var wide by remember { mutableStateOf(false) }
+    val near = (lib.listsOf(own) + lib.looseLists()).distinctBy { it.id }
+    val others = lib.playlists - near.toSet()
     AlertDialog(
         onDismissRequest = onClose,
         containerColor = Slab,
         title = { Text("Ajouter à…", color = Bone) },
         text = {
             LazyColumn {
-                itemsIndexed(lib.playlists.sortedBy { it.dir.substringBefore('/') != lib.genreOf(track) }) { _, p ->
-                    Text(p.name, Modifier.fillMaxWidth().clickable {
+                itemsIndexed(if (wide) near + others else near) { _, p ->
+                    Text(if (wide && p.dir.isNotEmpty()) "${p.name}  ·  ${p.dir}" else p.name, Modifier.fillMaxWidth().clickable {
                         env.act("Ajouté à « ${p.name} ».") { env.g.repo.addToPlaylist(p.id, track) }
                         onClose()
                     }.padding(vertical = 12.dp), color = Bone, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Line()
                 }
                 item {
+                    if (!wide && others.isNotEmpty()) {
+                        Spacer(Modifier.height(10.dp))
+                        PlainButton("Autres genres (${others.size})") { wide = true }
+                    }
                     Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, placeholder = { Text("Nouvelle playlist", color = Muted) })
+                    OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, placeholder = { Text(if (genre.isEmpty()) "Nouvelle playlist" else "Nouvelle playlist dans $genre", color = Muted) })
+                    if (own.isEmpty() && lib.genres.isNotEmpty() && name.isNotBlank()) {
+                        Spacer(Modifier.height(10.dp))
+                        GenrePick(lib, genre) { genre = it }
+                    }
                 }
             }
         },
         confirmButton = {
-            if (name.isNotBlank()) MainButton("Créer et ajouter") {
+            if (name.isNotBlank() && (genre.isNotEmpty() || lib.genres.isEmpty())) MainButton("Créer et ajouter") {
                 val wanted = name
                 env.act("Playlist créée, morceau ajouté.") {
-                    val id = env.g.repo.createPlaylist(wanted, lib.genreOf(track))
+                    val id = env.g.repo.createPlaylist(wanted, genre)
                     env.g.repo.addToPlaylist(id, track)
                 }
                 onClose()
@@ -445,6 +469,14 @@ fun ArtistScreen(env: Env, lib: Library, play: PlayState, name: String) {
                     }
                     Spacer(Modifier.height(16.dp))
                 }
+                val lists = if (home.isEmpty()) emptyList() else lib.listsOf(home.substringBefore('/'))
+                if (lists.isNotEmpty()) {
+                    Title("Playlists de ${home.substringBefore('/')}", small = true)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (p in lists) PlainButton(p.name, glyph = Glyph.LIST) { env.open(Screen.PlaylistPage(p.id)) }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
                 WholeArtist(env, lib, name)
                 Releases(env, name)
                 Title("Artistes proches", small = true)
@@ -488,17 +520,19 @@ fun PlayerScreen(env: Env, lib: Library, play: PlayState) {
         }
         return
     }
-    Paged(env, 1f, { m ->
+    val low = lying()
+    Paged(env, 0.92f, { m ->
                 Box(m.clickable { env.open(Screen.Card(item)) }) {
-                    Hero(covers(env.g.repo.complete(item).video), item.title, if (play.loading) "Chargement…" else item.artist, Modifier.fillMaxSize())
-                    Box(Modifier.align(Alignment.BottomEnd).padding(10.dp)) { FlameTap(lib.isLit(item), size = 56.dp) { env.flame(item) } }
+                    Hero(covers(env.g.repo.complete(item).video), item.title, if (play.loading) "Chargement…" else item.artist, Modifier.fillMaxSize(),
+                        side = { FlameTap(lib.isLit(item), size = 52.dp) { env.flame(item) }; MoreTap(env, item) },
+                        foot = if (low) null else ({ WaveBar(env, play, item, bpm = false) }))
                 }
     }, action = { PlainButton("Selecta", glyph = Glyph.FLAME) { env.open(Screen.Selecta) } }) { hero ->
         LazyColumn(Modifier.fillMaxSize()) {
             item {
                 hero?.invoke()
                 Column(Modifier.padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    WaveBar(env, play, item)
+                    if (low) WaveBar(env, play, item)
                     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                         IconTap(Glyph.PREVIOUS, "Morceau précédent", size = 56.dp, icon = 30.dp) { env.link.previous() }
                         IconTap(if (play.playing) Glyph.PAUSE else Glyph.PLAY, if (play.playing) "Pause" else "Lecture", OnFlame, Flame, size = 72.dp, icon = 36.dp) { env.link.toggle() }

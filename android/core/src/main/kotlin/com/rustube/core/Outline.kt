@@ -4,8 +4,8 @@ package com.rustube.core
 data class Part(val kind: Kind, val from: Float, val to: Float) {
     /** Les lettres du format partagé avec le PC. */
     enum class Kind(val letter: Char, val label: String) {
-        INTRO('I', "Intro"), GROOVE('G', "Groove"), BREAK('B', "Break"), BREAKDOWN('N', "Breakdown"), VERSE('V', "Couplet"),
-        CHORUS('C', "Refrain"), BUILD('U', "Montée"), DROP('D', "Drop"), OUTRO('O', "Outro"),
+        INTRO('I', "Intro"), GROOVE('G', "Groove"), BREAK('B', "Break"), BREAKDOWN('N', "Breakdown"), VERSE('V', "Verse"),
+        CHORUS('C', "Chorus"), BUILD('U', "Buildup"), DROP('D', "Drop"), OUTRO('O', "Outro"),
     }
 }
 

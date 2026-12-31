@@ -91,10 +91,27 @@ impl Listen {
     }
 
     pub fn done(&mut self) -> (Vec<Bar>, Option<crate::sections::Shape>) {
+        let (w, shape) = self.done_with_grid();
+        (w, shape.map(|s| s.0))
+    }
+
+    /// Comme `done`, avec la grille des sections.
+    pub fn done_with_grid(&mut self) -> (Vec<Bar>, Option<(crate::sections::Shape, crate::sections::Grid)>) {
         let w = self.wave.done();
-        let shape = if w.is_empty() { None } else { self.ear.shape() };
+        let shape = if w.is_empty() { None } else { self.ear.shape_and_grid() };
         (w, shape)
     }
+}
+
+/// Comme `read`, avec la grille des sections.
+pub fn read_with_grid(samples: impl Iterator<Item = f32>, channels: u16, rate: u32, stop: impl Fn() -> bool) -> (Vec<Bar>, Option<(crate::sections::Shape, crate::sections::Grid)>) {
+    let mut l = Listen::new(channels, rate);
+    for s in samples {
+        if l.hear(s) && stop() {
+            return Default::default();
+        }
+    }
+    l.done_with_grid()
 }
 
 /// Vide si `stop` répond vrai ou s'il n'y a pas de son.

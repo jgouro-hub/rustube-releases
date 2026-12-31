@@ -17,16 +17,22 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.rustube.core.Outline
+import com.rustube.core.Part
 import kotlin.math.exp
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /** La ligne où l'onde est posée, en part de la hauteur ; dessous, son reflet. Comme sur le PC. */
 const val BASELINE = 0.70f
 
-/** En haut de ce qui est joué : la couleur de l'appli, plus chaude. */
-private val WARM = lerp(Flame, Color(0xFFFFB040), 0.45f)
+/** Sous le reflet : un peu d'air, puis le liseré des sections. */
+val FOOT = 5.dp
+
+/** La hauteur où l'onde est posée. */
+fun lineOf(height: Dp): Dp = (height - FOOT) * BASELINE
 
 private const val POINTS = Outline.COLUMNS
 
@@ -60,6 +66,7 @@ private class Morph(var from: FloatArray, var to: FloatArray) {
 /**
  * L'onde en barres posées sur une ligne, avec leur reflet : jouée en couleur, à venir en blanc cassé.
  * Un trait fin tant qu'elle n'est pas là ; elle pousse quand elle arrive.
+ * Le reflet prend la teinte des sections et s'éteint vers le bas ; dessous, un liseré de leur couleur.
  * @param at part déjà jouée, lue au moment de dessiner
  * @param pulse de 0 à 1 : l'onde se gonfle sous la tête de lecture ; négatif : pas de tête
  */
@@ -87,22 +94,51 @@ fun Wave(outline: Outline?, modifier: Modifier, small: Boolean = false, pulse: (
             drawLine(Edge, Offset(0f, y), Offset(size.width, y), 1.5.dp.toPx())
             if (head > 0f) drawLine(Flame, Offset(0f, y), Offset(size.width * head, y), 1.5.dp.toPx())
         } else {
-            bars(morph, run.value, head, beat, small)
+            val parts = shown?.parts.orEmpty()
+            bars(morph, run.value, head, beat, parts)
         }
     }
 }
 
+/** Les paliers d'une barre, du pied à la pointe, adoucis. */
+private fun ramp(foot: Color, deep: Color, vivid: Color, tip: Color, base: Float): Brush {
+    val stops = Array(9) { i ->
+        // du haut vers le pied ; la courbe part doucement et arrive doucement
+        val t = 1f - i / 8f
+        val u = 0.75f * t * t * (3f - 2f * t) + 0.25f * t
+        val c = when {
+            u < 0.45f -> lerp(foot, deep, u / 0.45f)
+            u < 0.80f -> lerp(deep, vivid, (u - 0.45f) / 0.35f)
+            else -> lerp(vivid, tip, (u - 0.80f) / 0.20f)
+        }
+        i / 8f to c
+    }
+    return Brush.verticalGradient(*stops, startY = 0f, endY = base)
+}
+
+/** Un reflet : net contre la ligne, il s'éteint vers le bas. */
+private fun mirror(c: Color, top: Float, bottom: Float): Brush =
+    Brush.verticalGradient(*Array(6) { i -> i / 5f to c.copy(alpha = 0.62f * (1f - i / 5f).pow(1.7f)) }, startY = top, endY = bottom)
+
 /** Des barres calées sur les pixels, toutes pareilles : le plus fort de leur tranche, pour que les coups restent nets. */
-private fun DrawScope.bars(m: Morph, t: Float, head: Float, beat: Float, small: Boolean) {
-    val base = (size.height * BASELINE).roundToInt().toFloat()
-    val down = size.height - base - 1
+private fun DrawScope.bars(m: Morph, t: Float, head: Float, beat: Float, parts: List<Part>) {
+    val foot = size.height - FOOT.toPx()
+    val base = (foot * BASELINE).roundToInt().toFloat()
+    val under = base + 1.dp.toPx().roundToInt().coerceAtLeast(1)
+    val down = (foot - under).coerceAtLeast(1f)
     val wide = 2.dp.toPx().roundToInt().coerceAtLeast(1)
     val step = wide + 1.dp.toPx().roundToInt().coerceAtLeast(1)
     val n = (size.width / step).toInt()
     val x0 = size.width * head
     val reach = 20.dp.toPx()
-    val idle = if (small) 0.80f else 0.90f
-    val played = Brush.verticalGradient(0f to WARM, 1f to Flame, startY = 0f, endY = base)
+    val tip = lerp(Flame, Color.White, 0.30f)
+    val idle = ramp(lerp(Color.Black, Bone, 0.50f), lerp(Color.Black, Bone, 0.64f), lerp(Color.Black, Bone, 0.84f), Bone, base)
+    val played = ramp(lerp(Color.Black, Flame, 0.56f), lerp(Color.Black, Flame, 0.76f), Flame, tip, base)
+    // un peu de lumière sur ce qui vient d'être joué, juste avant la tête
+    val glow = Brush.verticalGradient(listOf(tip.copy(alpha = 0.45f), tip.copy(alpha = 0f)), startY = 0f, endY = base)
+    val plain = mirror(Bone, under, foot)
+    // joué ou non, le reflet garde la teinte de sa section
+    val tints = parts.map { mirror(lerp(Bone, partColor(it.kind), 0.5f), under, foot) }
     for (i in 0 until n) {
         val x = (i * step).toFloat()
         val near = (x - x0) / reach
@@ -115,13 +151,22 @@ private fun DrawScope.bars(m: Morph, t: Float, head: Float, beat: Float, small: 
         v = (v * swell).coerceAtMost(1f)
         val h = (v * base).roundToInt().coerceAtLeast(1).toFloat()
         val low = (v * down).roundToInt().coerceAtLeast(1).toFloat()
-        if (done < 1f) {
-            drawRect(Bone.copy(alpha = idle), Offset(x, base - h), Size(wide.toFloat(), h))
-            drawRect(Bone.copy(alpha = idle * 0.36f), Offset(x, base + 1), Size(wide.toFloat(), low))
-        }
+        val spot = (x + wide / 2f) / size.width
+        val bar = Size(wide.toFloat(), h)
+        if (done < 1f) drawRect(idle, Offset(x, base - h), bar)
         if (done > 0f) {
-            drawRect(played, Offset(x, base - h), Size(wide.toFloat(), h), alpha = done)
-            drawRect(Flame.copy(alpha = 0.40f * done), Offset(x, base + 1), Size(wide.toFloat(), low))
+            drawRect(played, Offset(x, base - h), bar, alpha = done)
+            val lift = (1f - (x0 - x) / (0.07f * size.width)).coerceIn(0f, 1f)
+            if (lift > 0f) drawRect(glow, Offset(x, base - h), bar, alpha = lift * lift)
         }
+        drawRect(tints.getOrNull(parts.indexOfFirst { spot >= it.from && spot < it.to }) ?: plain, Offset(x, under), Size(wide.toFloat(), low))
+    }
+    // le liseré des sections ; celui qu'on entend est plus vif
+    val thick = 2.dp.toPx()
+    for (p in parts) {
+        val here = head > 0f && head >= p.from && head < p.to
+        val a = size.width * p.from
+        val w = size.width * p.to - a - if (p.to < 1f) thick else 0f
+        if (w > 0f) drawRect(partColor(p.kind).copy(alpha = if (here) 1f else 0.6f), Offset(a, size.height - thick), Size(w, thick))
     }
 }

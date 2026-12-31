@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateListOf
@@ -34,6 +35,8 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /** Chaque écran s'affiche sans erreur ; l'image va dans `app/build/ecrans`. */
+private val DUB = com.rustube.core.Keys.playlistId("Dub-HipHop-Triphop", "Dub")
+
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w393dp-h852dp-xhdpi")
@@ -48,11 +51,11 @@ class ScreensTest {
         val l = listOf("Vinka" to "Pathetik", "O.B.F, Charlie P" to "Sixteen Tons Of Pressure", "Panda Dub" to "Antilope", "Kiretek" to "Un titre vraiment très long qui ne tient pas sur une ligne", "Stand High Patrol" to "Boat People", "Vinka" to "Zone")
         for ((a, t) in l) add(Merge.put(null, Kinds.TRACK, Keys.trackKey(a, t), Fields.of("artist" to a, "title" to t, "video" to "dQw4w9WgXcQ", "duration" to 222), now++, "a"))
         add(e.toggleFlame(known, Item("Vinka", "Pathetik")))
-        for (n in listOf("Dub", "Tribe", "Pour la route", "Matin calme")) add(e.createPlaylist(known, n))
+        for ((n, g) in listOf("Dub" to "Dub-HipHop-Triphop", "Tribe" to "Tribe", "Teuf 2026" to "Tribe", "Matin calme" to "", "Steppers" to "Dub-HipHop-Triphop")) add(e.createPlaylist(known, n, g))
         for (g in listOf("bass house", "Dub-HipHop-Triphop", "Tribe")) add(Merge.put(null, Kinds.GENRE, g.lowercase(), Fields.of("name" to g), now++, "a"))
         for ((a, g) in listOf("Vinka" to "Tribe", "Kiretek" to "Tribe", "Panda Dub" to "Dub-HipHop-Triphop", "O.B.F" to "Dub-HipHop-Triphop")) add(e.setHome(known, a, g))
         add(e.wish(known, Item("Habstrakt", "Chicken Soup", "dQw4w9WgXcQ"), "bass house"))
-        add(e.addToPlaylist(known, "dub", Item("Panda Dub", "Antilope")))
+        add(e.addToPlaylist(known, DUB, Item("Panda Dub", "Antilope")))
         return Library(known)
     }
 
@@ -111,7 +114,7 @@ class ScreensTest {
                 }
             }
             androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
-            repeat(4) { rule.mainClock.advanceTimeBy(500); Thread.sleep(250) }
+            repeat(6) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); rule.mainClock.advanceTimeBy(500); Thread.sleep(250) }
             all += rule.onRoot().captureToImage().asAndroidBitmap()
         }
         shot { HomeScreen(env, lib, play) }
@@ -122,7 +125,7 @@ class ScreensTest {
         shot { CardScreen(env, lib, play, lib.wishes[0]) }
         shot { ArtistScreen(env, lib, play, "Vinka") }
         shot { GenreScreen(env, lib, play, "Tribe") }
-        shot { PlaylistScreen(env, lib, play, "dub") }
+        shot { PlaylistScreen(env, lib, play, DUB) }
         shot(whole = true) { PlayerScreen(env, lib, play) }
         val (w, h) = all[0].width / 2 to all[0].height / 2
         val sheet = Bitmap.createBitmap(w * 2 + 10, h * 5 + 40, Bitmap.Config.ARGB_8888)
@@ -150,7 +153,7 @@ class ScreensTest {
                 }
             }
             androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
-            repeat(4) { rule.mainClock.advanceTimeBy(500); Thread.sleep(300) }
+            repeat(6) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); rule.mainClock.advanceTimeBy(500); Thread.sleep(300) }
             val out = File("build/ecrans").apply { mkdirs() }
             rule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 90, File(out, "$name.png").outputStream())
         }
@@ -176,9 +179,21 @@ class ScreensTest {
             repeat(2) { shot("album") { DiscScreen(env, lib, play, r, "Panda Dub") } }
         }
         shot("attente") { WaitingScreen(env, lib, play) }
-        shot("genre") { PlaylistScreen(env, lib, play, "dub") }
+        shot("genre") { PlaylistScreen(env, lib, play, DUB) }
         shot("lecture", tabs = false) { PlayerScreen(env, lib, play) }
         shot("selecta", tabs = false) { SelectaScreen(env, lib, play) }
+        // l'onde à moitié jouée : le rouge, la lumière avant la tête, le liseré de la section en cours
+        shot("onde", tabs = false) {
+            val o = lib.all.firstNotNullOf { g.waves.known.value[it.key] }
+            Column(Modifier.padding(16.dp)) {
+                for (at in listOf(0.2f, 0.55f, 1f)) {
+                    Wave(o, Modifier.fillMaxWidth().height(72.dp)) { at }
+                    PartNames(o, o.parts.indexOfFirst { at >= it.from && at < it.to })
+                    Wave(o, Modifier.fillMaxWidth().height(46.dp), small = true) { at }
+                    PartNames(o)
+                }
+            }
+        }
         val all = listOf("accueil", "biblio", "artistes", "playlists", "fiche", "lecture", "selecta", "artiste", "attente", "genre").map { android.graphics.BitmapFactory.decodeFile("build/ecrans/$it.png") }
         val (w, h) = all[0].width / 2 to all[0].height / 2
         val sheet = Bitmap.createBitmap(w * 5 + 40, h * 2 + 10, Bitmap.Config.ARGB_8888)

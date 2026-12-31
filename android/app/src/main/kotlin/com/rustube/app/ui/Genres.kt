@@ -119,7 +119,7 @@ fun GenreScreen(env: Env, lib: Library, play: PlayState, name: String) {
     val artists = remember(lib, name) {
         songs.groupBy { Keys.norm(Keys.splitArtists(it.artist).firstOrNull() ?: "") }.filterKeys { it.isNotEmpty() }.values.sortedByDescending { it.size }.map { Keys.splitArtists(it.first().artist).first() to it }
     }
-    val lists = lib.playlists.filter { it.dir.substringBefore('/') == name }
+    val lists = lib.listsOf(name)
     val sort = remember(lib, name) { lib.toSort(System.currentTimeMillis()).filter { lib.genreOf(it) == name } }
     val video = songs.map { env.g.repo.complete(it).video }.firstOrNull { it.isNotEmpty() } ?: ""
     val color = genreColor(name) ?: Muted
@@ -161,6 +161,12 @@ fun GenreBar(lib: Library, chosen: String, modifier: Modifier = Modifier, onPick
         for (g in lib.genres) Chip(g, g == chosen, genreColor(g)) { onPick(if (g == chosen) "" else g) }
     }
 }
+
+/** Les playlists d'un genre, et d'aucun autre. */
+fun Library.listsOf(genre: String) = if (genre.isEmpty()) playlists else playlists.filter { it.dir.substringBefore('/') == genre }
+
+/** Celles qui n'ont pas de genre : toujours proposées, sinon on ne les retrouverait nulle part. */
+fun Library.looseLists() = playlists.filter { it.dir.substringBefore('/') !in genres }
 
 /** Les genres à choisir, sur autant de lignes qu'il faut. */
 @OptIn(ExperimentalLayoutApi::class)

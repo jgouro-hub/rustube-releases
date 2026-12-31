@@ -127,11 +127,11 @@ fun SelectaScreen(env: Env, lib: Library, play: PlayState) {
         WaveBar(env, play, item, if (low) 56.dp else 64.dp)
         Spacer(Modifier.height(if (low) 6.dp else 12.dp))
     }
-    // celles de son genre d'abord, puis les playlists qui servent en ce moment d'abord ; l'ordre ne bouge pas sous le doigt
+    // celles de son genre seulement, les plus récentes d'abord ; l'ordre ne bouge pas sous le doigt
     val order = remember { lib.playlists.sortedByDescending { it.at }.map { it.id } }
     val chips: @Composable (Modifier, Boolean) -> Unit = { m, low ->
         val list: @Composable () -> Unit = {
-            for (p in lib.playlists.sortedWith(compareBy({ genre.isEmpty() || it.dir.substringBefore('/') != genre }, { order.indexOf(it.id) }))) {
+            for (p in (lib.listsOf(genre) + lib.looseLists()).distinctBy { it.id }.sortedBy { order.indexOf(it.id) }) {
                 val inside = p.tracks.any { it.key == item.key }
                 Chip(p.name, inside) {
                     if (inside) env.act("Retiré de « ${p.name} ».") { env.g.repo.removeFromPlaylist(p.id, item.key) }
