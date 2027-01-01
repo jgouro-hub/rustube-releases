@@ -29,7 +29,7 @@ data class UpdateState(val found: NewVersion? = null, val checking: Boolean = fa
 
 /**
  * Propose la dernière version et l'installe sur un appui. Android vérifie lui-même qu'elle est signée par la même clé,
- * et demande l'accord de l'utilisateur quand il le juge utile.
+ * et demande l'accord de l'utilisateur à chaque fois.
  */
 class Updater(context: Context, http: OkHttpClient, private val scope: CoroutineScope) {
     private val app = context.applicationContext
@@ -93,8 +93,6 @@ class Updater(context: Context, http: OkHttpClient, private val scope: Coroutine
         installer.mySessions.forEach { try { installer.abandonSession(it.sessionId) } catch (_: Exception) { } }
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setAppPackageName(app.packageName)
-        // Android 12 et plus : l'appli peut se mettre à jour sans redemander, si Android le veut bien
-        if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         val id = installer.createSession(params)
         try {
             installer.openSession(id).use { s ->
