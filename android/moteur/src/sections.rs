@@ -4,7 +4,7 @@
 use crate::couplets::{self, Mel, Part};
 
 /// À augmenter quand les sections trouvées changent : celles déjà gardées sont alors refaites.
-pub const VERSION: i64 = 4;
+pub const VERSION: i64 = 5;
 
 /// Au-delà, c'est un mix : pas de tempo unique.
 const MAX: f32 = 15.0 * 60.0;
@@ -488,19 +488,25 @@ fn analyse(frames: &[[f32; BANDS]], hop: f32, mel: &Mel) -> Option<(Shape, Grid)
         kinds[l - 1] = kinds[l - 2];
     }
     // une coupe entre deux sections du même nom n'apprend rien
-    let mut list: Vec<Section> = Vec::new();
-    let end = frames.len() as f64;
+    let mut runs: Vec<(usize, usize, Kind)> = Vec::new();
     for (s, k) in segs.iter().zip(kinds) {
-        let (a, b) = (if s.a == 0 { 0.0 } else { ((first + s.a as f64 * beat) / end) as f32 }, if s.b == count { 1.0 } else { ((first + s.b as f64 * beat) / end) as f32 });
-        let bars = ((s.b - s.a) as f32 / 4.0).round() as u32;
-        match list.last_mut() {
-            Some(l) if l.kind == k => (l.to, l.bars) = (b, l.bars + bars),
-            _ => list.push(Section { from: a, to: b, kind: k, bars }),
+        match runs.last_mut() {
+            Some(l) if l.2 == k => l.1 = s.b,
+            _ => runs.push((s.a, s.b, k)),
         }
     }
-    for s in list.iter_mut().filter(|s| s.kind == Kind::Break && s.bars >= LONG) {
-        s.kind = Kind::Breakdown;
+    let long = |a: usize, b: usize| ((b - a) as f32 / 4.0).round() as u32;
+    for s in runs.iter_mut().filter(|s| s.2 == Kind::Break && long(s.0, s.1) >= LONG) {
+        s.2 = Kind::Breakdown;
     }
+    // les noms sont donnés : seules les bornes se calent sur les phrases
+    let starts: Vec<usize> = runs.iter().skip(1).map(|s| s.0).collect();
+    for (i, at) in phrased(&starts, bar1, sound(frames), first, beat, count).into_iter().enumerate() {
+        (runs[i].1, runs[i + 1].0) = (at, at);
+    }
+    let end = frames.len() as f64;
+    let part = |i: usize| ((first + i as f64 * beat) / end) as f32;
+    let list: Vec<Section> = runs.iter().map(|&(a, b, kind)| Section { from: if a == 0 { 0.0 } else { part(a) }, to: if b == count { 1.0 } else { part(b) }, kind, bars: long(a, b) }).collect();
     // d'un seul bloc : son tempo et ses phrases restent utiles
     let grid = Grid { beat: (beat * hop as f64) as f32, one: ((first + bar1 as f64 * beat) * hop as f64) as f32, scores: std::array::from_fn(|k| scores[(bar1 + k) % 4]), total: (end * hop as f64) as f32 };
     (list.len() > 1 || list[0].kind == Kind::Groove).then_some((Shape { bpm: (60.0 / (beat * hop as f64)) as f32, list }, grid))
@@ -542,6 +548,55 @@ fn one(power: &[[f32; BANDS]], votes: [f32; 4]) -> (usize, [f32; 4]) {
         eprintln!("un : mesure+coupes {score:.2?} coupes {votes:.2?}");
     }
     ((0..4).max_by(|a, b| score[*a].total_cmp(&score[*b]).then(b.cmp(a))).unwrap_or(0), score)
+}
+
+/// La première image où l'on entend quelque chose : 40 dB sous les passages forts.
+fn sound(frames: &[[f32; BANDS]]) -> usize {
+    let all: Vec<f32> = frames.iter().map(|f| f.iter().sum()).collect();
+    let mut s = all.clone();
+    s.sort_by(f32::total_cmp);
+    let loud = s.get(s.len() * 9 / 10).copied().unwrap_or(0.0);
+    all.iter().position(|x| *x > loud * 1e-4).unwrap_or(0)
+}
+
+/// Une phrase : huit mesures, en temps.
+const PHRASE: i64 = 32;
+/// Une section ne glisse pas de plus de deux mesures pour rejoindre sa phrase.
+const SLIDE: i64 = 8;
+
+/// Les débuts de section (en temps) ramenés sur les phrases de huit mesures. Où commencent les phrases ? Chaque début de section donne
+/// une voix à sa place parmi les huit mesures comptées depuis le « 1 » ; le début du fichier en donne une, s'il tombe sur un « 1 ».
+/// À égalité, la première place. Sur 39 morceaux jugés par CUE-DETR et Beat This!, 168 sections sur 238 tombent sur une phrase, contre 140 sans cela.
+fn phrased(starts: &[usize], bar1: usize, sound: usize, first: f64, beat: f64, count: usize) -> Vec<usize> {
+    let one = bar1 as i64;
+    let mut votes = [0u32; 8];
+    for s in starts {
+        let bar = ((*s as i64 - one) as f64 / 4.0).round_ties_even() as i64;
+        votes[bar.rem_euclid(8) as usize] += 1;
+    }
+    // le premier temps à partir du premier son ; un quart de temps de retard est permis
+    let n = ((sound as f64 - first) / beat - bar1 as f64 - 0.25).ceil() as i64;
+    if n.rem_euclid(4) == 0 {
+        votes[(n / 4).rem_euclid(8) as usize] += 1;
+    }
+    let best = (0..8).max_by(|a, b| votes[*a].cmp(&votes[*b]).then(b.cmp(a))).unwrap_or(0) as i64;
+    let line = one + 4 * best;
+    let mut out: Vec<usize> = starts
+        .iter()
+        .map(|s| {
+            let d = (*s as i64 - line + PHRASE / 2).rem_euclid(PHRASE) - PHRASE / 2;
+            let to = *s as i64 - d;
+            if d.abs() <= SLIDE && to > 0 && to < count as i64 { to as usize } else { *s }
+        })
+        .collect();
+    // deux débuts sur la même ligne videraient une section : ceux-là restent où ils étaient
+    while let Some(i) = (1..out.len()).find(|i| out[*i] <= out[i - 1]) {
+        if (out[i - 1], out[i]) == (starts[i - 1], starts[i]) {
+            break; // déjà ainsi avant nous
+        }
+        (out[i - 1], out[i]) = (starts[i - 1], starts[i]);
+    }
+    out
 }
 
 /// Un break devient un breakdown à partir de 12 mesures.
@@ -1061,6 +1116,44 @@ mod tests {
         // les refrains couvrent bien les vrais
         for bar in [20.0, 36.0, 52.0] {
             assert_eq!(r.at(bar / 60.0).unwrap().kind, Kind::Chorus, "mesure {bar} : {r:?}");
+        }
+    }
+
+    #[test]
+    fn sections_slide_to_the_phrase_most_of_them_share() {
+        // pas de voix du début : le premier son tombe entre deux « 1 »
+        let go = |s: &[usize], bar1| phrased(s, bar1, 1, 0.0, 1.0, 1000);
+        assert_eq!(go(&[64, 128, 200], 0), [64, 128, 192], "deux mesures de trop : ramené");
+        assert_eq!(go(&[64, 128, 184], 0), [64, 128, 192]);
+        assert_eq!(go(&[64, 128, 204], 0), [64, 128, 204], "à trois mesures, on n'y touche pas");
+        assert_eq!(go(&[66, 130, 202], 2), [66, 130, 194], "compté depuis le « 1 »");
+        // à égalité, la première place parmi les huit
+        assert_eq!(go(&[72, 128], 0), [64, 128]);
+        // le début du fichier, sur un « 1 », départage
+        assert_eq!(phrased(&[72, 128], 0, 8, 0.0, 1.0, 1000), [72, 136]);
+        // et aussi quand il tombe avant le « 1 » retenu
+        assert_eq!(phrased(&[74, 130], 10, 2, 0.0, 1.0, 1000), [66, 130]);
+        assert_eq!(go(&[], 3), [0usize; 0]);
+    }
+
+    #[test]
+    fn sliding_never_empties_nor_disorders_the_sections() {
+        // une courte section de part et d'autre d'une ligne : ses deux bouts iraient au même endroit
+        assert_eq!(phrased(&[64, 128, 184, 200], 0, 1, 0.0, 1.0, 1000), [64, 128, 184, 200]);
+        // ni avant le début, ni après la fin
+        assert_eq!(phrased(&[8, 64, 128], 0, 1, 0.0, 1.0, 1000)[0], 8);
+        assert_eq!(phrased(&[64, 128, 248], 0, 1, 0.0, 1.0, 256)[2], 248);
+        let mut x = 5u32;
+        let mut dice = |n: u32| { x = x.wrapping_mul(1664525).wrapping_add(1013904223); (x >> 16) % n };
+        for _ in 0..5000 {
+            let bar1 = dice(4) as usize;
+            let mut at = bar1;
+            let starts: Vec<usize> = (0..dice(12)).map(|_| { at += 4 * (1 + dice(12) as usize); at }).collect();
+            let count = at + 1 + dice(40) as usize;
+            let out = phrased(&starts, bar1, dice(64) as usize, 0.3, 1.0, count);
+            assert_eq!(out.len(), starts.len());
+            assert!(out.iter().zip(&starts).all(|(a, b)| a.abs_diff(*b) <= 8 && *a > 0 && *a < count), "{starts:?} {out:?}");
+            assert!(out.windows(2).all(|w| w[0] < w[1]), "{starts:?} {out:?}");
         }
     }
 
